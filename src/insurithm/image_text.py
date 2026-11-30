@@ -31,7 +31,8 @@ from .pdf_text import MEMORY_LIMIT_BYTES, _child_env
 
 MAX_PIXELS_JPEG = 50_000_000  # JPEG can be decoded at a reduced size, so larger photos are fine
 REDUCE_ABOVE = 24_000_000  # JPEGs bigger than this are decoded at half width and height
-MAX_PIXELS_OTHER = 24_000_000  # PNG and HEIC are decoded at full size; a 48 MP HEIC needs ~430 MB
+MAX_PIXELS_OTHER = 25_000_000  # PNG and HEIC are decoded at full size. An iPhone's "24 MP" photo is
+# 24.47 million pixels and peaks at ~370 MB for the whole service; a 48 MP HEIC needs ~430 MB just to decode.
 OCR_MAX_SIDE = 2500  # about 300 dpi for an A4 page that fills the photo; bigger only costs time and memory
 PDF_DPI = 300
 MIN_CONFIDENCE = 55.0  # mean word confidence (0-100); readable pages score ~90, unreadable ones ~0

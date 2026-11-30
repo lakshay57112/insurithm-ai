@@ -21,7 +21,7 @@ Let people upload a phone photo (JPG, PNG or HEIC) or a scanned PDF of their rej
 ### Limits it must respect
 - **N1. Privacy.** The photo or scan never leaves our server, is never sent to Gemini or any other service, and is never stored. Image bytes and OCR text are never written to logs.
 - **N2. Free plan.** Runs on the Render free plan (512 MB RAM, 0.1 CPU) together with the API.
-- **N3. Untrusted files.** OCR runs in a child process with a time limit and a memory limit, like `pdf_text.py` does now. Keep the 5 MB and 30-page letter limits. Check the pixel count before decoding fully (decompression bombs). JPEG up to 50 megapixels, decoded at a reduced size when it's over 24. PNG and HEIC up to 24 megapixels. HEIC can't be decoded at a reduced size, and a 48-megapixel HEIC used about 430 MB to decode in testing, which the free plan can't spare.
+- **N3. Untrusted files.** OCR runs in a child process with a time limit and a memory limit, like `pdf_text.py` does now. Keep the 5 MB and 30-page letter limits. Check the pixel count before decoding fully (decompression bombs). JPEG up to 50 megapixels, decoded at a reduced size when it's over 24. PNG and HEIC up to 25 megapixels, so an iPhone's normal "24 MP" photo (4284 x 5712, 24.47 million pixels) fits. HEIC can't be decoded at a reduced size, and a 48-megapixel HEIC used about 430 MB to decode in testing, which the free plan can't spare.
 - **N4. Speed.** About 10 seconds or less per page on the free plan once the service is awake.
 - **N5. English only.** Only the `eng` language data is installed.
 - **N6. Licences.** Every new dependency has a licence that is fine for an MIT project. `pillow-heif` is BSD-3, but its wheels bundle libheif and libde265 (LGPL-3.0) and x265 (GPL-2.0). That's fine for running a web service, because we don't distribute those binaries. The README says which libraries are bundled.
@@ -77,12 +77,12 @@ Resolved 30 Nov 2026: every proposal below was agreed as written.
 - **C5. The check is enforced on the web page only.** API clients send plain text to `/cases`, so the API can't tell whether it came from a photo.
   *Proposal:* web page only for now, plus the case note from R4. The API docs say OCR text must be checked by a person.
 - **C6. iPhone photos.** iPhones save HEIC by default. WhatsApp sends JPEG.
-  *Decision (changed 30 Nov 2026, after this spec was accepted):* support HEIC, within the limits in N3. HEIC check: 5 sample letters saved as 12 MP HEIC were all read with every fact correct. Decoding a 12 MP HEIC used about 135 MB, and the OCR after it about 50 to 65 MB. A HEIC over 24 MP (the iPhone "HEIF Max" setting) gets a clear message: "This photo is too large. Take it with the normal camera setting, or send it through WhatsApp." iPhone Safari often converts photos to JPEG when it uploads them, so test on a real iPhone as well as with HEIC files sent from a computer or an Android phone.
+  *Decision (changed 30 Nov 2026, after this spec was accepted):* support HEIC, within the limits in N3. HEIC check: 5 sample letters saved as 12 MP HEIC were all read with every fact correct. Decoding a 12 MP HEIC used about 135 MB, and the OCR after it about 50 to 65 MB. A HEIC over 25 MP (the iPhone "HEIF Max" setting) gets a clear message: "This photo is too large. Take it with the normal camera setting, or send it through WhatsApp." iPhone Safari often converts photos to JPEG when it uploads them, so test on a real iPhone as well as with HEIC files sent from a computer or an Android phone.
 - **C7. On-device reading is another valid option.** Tesseract.js in the browser would keep the photo on the person's phone, which is even better for privacy, and would use no server memory. The costs: more JavaScript and WebAssembly, Content-Security-Policy changes, slow on cheap phones, and API clients can't use it.
   *Proposal:* not now. Server-side Tesseract matches the intent ("reading happens on our own server"). Revisit if the server can't keep up.
 
 ## 5. How it will be tested (for Stage 4)
-- Unit tests: a non-image body, an image that is too large or has too many pixels, a HEIC read correctly (test files are made at test time, since the `pillow-heif` wheels include an encoder), a HEIC over 24 MP refused, EXIF rotation, a scanned PDF detected and read, a mixed text-and-scan PDF, a low-confidence refusal, the response fields, and the text-PDF path unchanged.
+- Unit tests: a non-image body, an image that is too large or has too many pixels, a HEIC read correctly (test files are made at test time, since the `pillow-heif` wheels include an encoder), a HEIC over 25 MP refused, an iPhone 24 MP photo allowed, EXIF rotation, a scanned PDF detected and read, a mixed text-and-scan PDF, a low-confidence refusal, the response fields, and the text-PDF path unchanged.
 - OCR eval (`python -m insurithm.evals.ocr_eval`): the sample letters rendered as scans and photos, reporting the facts-match rate. A test holds a floor just under the measured numbers, like the retrieval test does now.
 - Real-photo eval: the same report on `data/gold/photos/` (see C4).
 - Resource check: peak memory and seconds per page inside the Docker image with the free plan's limits.
@@ -95,3 +95,4 @@ None. The intent's questions were answered, and C1 to C7 were agreed on 30 Nov 2
 
 ## Changes after acceptance
 - 30 Nov 2026, Lakshay: HEIC/HEIF photos moved into scope (C6 reversed). R1, N3, N6, the files list, the tests and section 6 were updated to match.
+- 30 Nov 2026, Lakshay: the PNG and HEIC cap went from 24 to 25 megapixels (N3), because an iPhone's "24 MP" photo is 24.47 million pixels. The resource check showed it fits (371 MB peak out of 512).

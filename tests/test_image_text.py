@@ -136,3 +136,8 @@ def test_tsv_is_rebuilt_into_lines_and_paragraphs():
     text, confidence = image_text._tsv_to_text("\n".join([header, *rows]))
     assert text == "Dear Sir,\nLine\n\nNext"
     assert confidence == pytest.approx((96 + 94 + 90 + 80) / 4)
+
+
+def test_a_normal_24_mp_iphone_photo_is_within_the_pixel_limit():
+    # iPhone 15 and later save "24 MP" photos at 4284 x 5712, which is 24.47 million pixels.
+    assert image_text.MAX_PIXELS_OTHER >= 4284 * 5712

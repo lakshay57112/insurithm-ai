@@ -5,7 +5,7 @@ Author: Lakshay. Status: accepted.
 ## Files that change
 
 New:
-- `src/insurithm/image_text.py`. Child-process OCR for one image. Bytes in on stdin, JSON out (`text`, `confidence`, or an error code and message). Checks the format from the first bytes (JPEG, PNG, or HEIC/HEIF through `pillow_heif.register_heif_opener()`). Checks the pixel count from the header before decoding fully: JPEG up to 50 MP (over 24 MP it's decoded at a reduced size with `Image.draft`), PNG and HEIC up to 24 MP, and a HEIC over that gets the "too large, use the normal camera setting" message. Fixes rotation with `ImageOps.exif_transpose`, converts to greyscale and runs `tesseract - - --psm 4 -l eng tsv`. The text comes from the TSV words in reading order. Confidence is the mean of the word confidences.
+- `src/insurithm/image_text.py`. Child-process OCR for one image. Bytes in on stdin, JSON out (`text`, `confidence`, or an error code and message). Checks the format from the first bytes (JPEG, PNG, or HEIC/HEIF through `pillow_heif.register_heif_opener()`). Checks the pixel count from the header before decoding fully: JPEG up to 50 MP (over 24 MP it's decoded at a reduced size with `Image.draft`), PNG and HEIC up to 25 MP (spec N3, changed 30 Nov), and a HEIC over that gets the "too large, use the normal camera setting" message. Fixes rotation with `ImageOps.exif_transpose`, converts to greyscale and runs `tesseract - - --psm 4 -l eng tsv`. The text comes from the TSV words in reading order. Confidence is the mean of the word confidences.
 - `tests/images.py`. Test helper that renders letter text to a "scan" or a "photo" (blur, tilt, low contrast) with Pillow, like `tests/pdfs.py` does for PDFs. It can also save an image-only PDF and a HEIC file (the `pillow-heif` wheels include an encoder), so no binary test files are committed.
 - `tests/test_image_text.py`.
 - `src/insurithm/evals/ocr_eval.py`. Facts-match report on the gold letters rendered as scans and photos, plus `data/gold/photos/` when that folder exists.
@@ -38,7 +38,7 @@ Each step ends with `pytest` green before the next one starts.
 - **Render free plan won't run Docker (C1).** Checked at the start of step 6. If it won't, stop and go back to the spec. Don't swap in RapidOCR, which needs about 500 MB per page.
 - **Memory or speed on 0.1 CPU (C2).** The 59 MB and 0.3 to 0.55 s numbers come from a 2-CPU machine. Step 6 measures the real thing. If a page takes more than 30 s, lower the render resolution to 200 dpi before anything else.
 - **Tesseract missing locally or in the Windows CI job.** The API answers 503 with a plain message, and OCR tests skip with a reason. They never fail silently or pass by accident.
-- **Big HEIC photos use too much memory.** A 48 MP HEIC took about 430 MB to decode in testing. The 24 MP cap stops that, and step 6 measures a 24 MP HEIC inside the 512 MB container. If it doesn't fit, lower the HEIC cap to 16 MP. A 12 MP photo (the usual iPhone size) used about 135 MB.
+- **Big HEIC photos use too much memory.** A 48 MP HEIC took about 430 MB to decode in testing. The 25 MP cap stops that, and step 6 measures a 24 MP HEIC inside the 512 MB container. If it doesn't fit, lower the HEIC cap to 16 MP. A 12 MP photo (the usual iPhone size) used about 135 MB.
 - **iPhone Safari changes the file.** Safari often turns a HEIC photo into a JPEG while uploading it, so a test with HEIC files alone could miss what real iPhone users send. Step 4 includes uploading from a real iPhone in Safari.
 - **Hostile images.** Size limit, pixel limit before full decode, child process with time and memory limits, and no secrets in the child's environment. Same rules as `pdf_text.py`.
 - **OCR misreads a number (C4).** Not fixable in code. That's why the tick box is required and the eval reports facts-match.
@@ -48,7 +48,7 @@ Rejected alternatives: `pytesseract`, because calling the CLI directly avoids a 
 
 ## Proof
 - `pytest` passes on Python 3.11, 3.12 and 3.13 on Ubuntu with Tesseract, and on Windows with OCR tests skipped.
-- New tests cover: JPEG, PNG and HEIC read; a non-image refused; pixel limits (JPEG over 50 MP, PNG or HEIC over 24 MP) refused with the right message; a large JPEG decoded at a reduced size; EXIF rotation fixed; low confidence refused; an image-only PDF and a mixed PDF read; the response fields; the 503 without Tesseract; Review disabled until the tick box is ticked; the case note written when `letter_from_ocr` is true.
+- New tests cover: JPEG, PNG and HEIC read; a non-image refused; pixel limits (JPEG over 50 MP, PNG or HEIC over 25 MP) refused with the right message; a large JPEG decoded at a reduced size; EXIF rotation fixed; low confidence refused; an image-only PDF and a mixed PDF read; the response fields; the 503 without Tesseract; Review disabled until the tick box is ticked; the case note written when `letter_from_ocr` is true.
 - `python -m insurithm.evals.ocr_eval` gives at least 14/15 on scans and 12/15 on photos, against the spike's 15/15 and 13/15.
 - Resource check in Docker with `--memory=512m --cpus=0.1`: the service stays under 300 MB during OCR of a 12 MP JPEG or HEIC, a 24 MP HEIC still fits in 512 MB, and a page takes 10 s or less after warm-up.
 - By hand on the demo server: upload a photo, including one from an iPhone in Safari, see the notice, Review stays off until the tick box is ticked, and the review then runs as usual.
@@ -79,6 +79,6 @@ Where the build differed from this plan, and why:
   | Idle | | 182 MB |
 
   **Missed targets:** the service peaked above 300 MB for 12 MP photos (302 and 321 MB), and HEIC and scanned pages took 11 to 13 s instead of 10 or less. Nothing came near 512 MB, and nothing was killed.
-- **Needs a decision:** the iPhone's "24 MP" photo is 5712 × 4284 = 24.47 million pixels, just over the spec's 24 MP cap, so it's refused today. It fits in memory (371 MB), so the cap could be 25 MP. That's a spec change (N3).
+- **Decided:** the iPhone's "24 MP" photo is 5712 × 4284 = 24.47 million pixels, just over the old 24 MP cap. It fits in memory (371 MB), so Lakshay raised the cap to 25 MP (spec N3). `test_a_normal_24_mp_iphone_photo_is_within_the_pixel_limit` failed on the old limit and passes now.
 - By hand: the real page in headless Chrome passed 8 of 8 checks (photo read, Review off until ticked, a HEIC second page added in order, a new page clears the tick, the case note written, and a sample letter needs no tick). **Still to do:** an upload from a real iPhone in Safari.
 - Real phone photos (`data/gold/photos/`): not measured yet.

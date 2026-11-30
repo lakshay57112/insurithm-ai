@@ -100,7 +100,7 @@ the operating system supports it, a 1 GiB memory limit. The API process never pa
 
 **Reading photos and scanned pages.** `image_text.py` works the same way. The file type comes from the first bytes
 (JPEG, PNG or HEIC), and the pixel count is read from the header before anything is decoded (JPEG up to 50 MP,
-decoded at half size above 24 MP; PNG and HEIC up to 24 MP). A child process fixes the rotation from EXIF, shrinks
+decoded at half size above 24 MP; PNG and HEIC up to 25 MP, which fits an iPhone's 24.47-million-pixel "24 MP" photo). A child process fixes the rotation from EXIF, shrinks
 the page to at most 2500 px and runs Tesseract on one thread, with 30 seconds per image. A PDF page with almost
 no text layer is rendered with pypdfium2 and read the same way, at most 10 such pages per letter. Only the text
 comes back. The image is not stored, not logged and not sent anywhere. OCR text goes to the letter box marked

@@ -220,7 +220,7 @@ curl -s -X POST 'localhost:8000/policies?name=my-policy.pdf' -H 'X-Owner-Id: ash
 curl -s localhost:8000/policies -H 'X-Owner-Id: asha'                                              # shared policy plus yours
 ```
 
-Limits: letters up to 5 MB and 30 pages, policies up to 15 MB and 200 pages, 5 uploaded policies per person. A letter can be text, a PDF (with text or scanned, up to 10 scanned pages) or a photo: JPG up to 50 megapixels, PNG and HEIC up to 24. Text read by OCR comes back with `"source": "photo"` or `"scanned_pdf"`, and a person has to check it before it's used. When a case is opened with `"letter_from_ocr": true`, the case notes record that. Policies must be text PDFs. An uploaded policy is saved under `insurithm_data/policies/` (git-ignored) and stays there; there is no delete button yet.
+Limits: letters up to 5 MB and 30 pages, policies up to 15 MB and 200 pages, 5 uploaded policies per person. A letter can be text, a PDF (with text or scanned, up to 10 scanned pages) or a photo: JPG up to 50 megapixels, PNG and HEIC up to 25 (enough for an iPhone's normal 24 MP photo). Text read by OCR comes back with `"source": "photo"` or `"scanned_pdf"`, and a person has to check it before it's used. When a case is opened with `"letter_from_ocr": true`, the case notes record that. Policies must be text PDFs. An uploaded policy is saved under `insurithm_data/policies/` (git-ignored) and stays there; there is no delete button yet.
 
 ### Run with Docker
 
