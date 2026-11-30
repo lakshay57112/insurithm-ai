@@ -20,6 +20,9 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
+      - name: Install Tesseract and the OCR test font
+        if: runner.os == 'Linux'  # on Windows the OCR tests skip themselves
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-eng fonts-dejavu-core
       - run: pip install -e ".[dev]"
       - name: Run tests
         shell: bash

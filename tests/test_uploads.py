@@ -1,13 +1,17 @@
-"""File upload through the API: letters (PDF or text) and the uploader's own policy PDFs."""
+"""File upload through the API: letters (PDF, text or photo) and the uploader's own policy PDFs."""
 
+import io
 import re
 
 import pytest
 from fastapi.testclient import TestClient
+from PIL import ImageFilter
 
 from insurithm import api
 from insurithm.agent.llm import FunctionLLM, ScriptedLLM
 from insurithm.api import create_app
+from insurithm import image_text
+from insurithm.evals.letter_images import render_photo, render_scan, to_bytes
 from pdfs import blank_pdf, make_pdf, policy_pdf
 
 ASHA = {"X-Owner-Id": "asha"}
@@ -25,7 +29,10 @@ def client(tmp_path):
 def test_a_text_letter_is_read(client):
     r = client.post("/extract-letter", content=LETTER_TEXT.encode(), headers=ASHA)
     assert r.status_code == 200
-    assert r.json() == {"text": LETTER_TEXT, "kind": "text", "pages": None, "truncated": False}
+    assert r.json() == {
+        "text": LETTER_TEXT, "kind": "text", "pages": None, "truncated": False,
+        "source": "text", "confidence": None, "pages_read_by_ocr": 0,
+    }
 
 
 def test_windows_text_files_are_read_too(client):
@@ -43,9 +50,7 @@ def test_a_pdf_letter_is_read(client):
 
 def test_bad_letter_files_get_a_plain_explanation(client):
     assert client.post("/extract-letter", content=b"", headers=ASHA).status_code == 422
-    assert client.post("/extract-letter", content=b"\x89PNG\r\n\x1a\n\x00\x00binary", headers=ASHA).status_code == 415
-    scan = client.post("/extract-letter", content=blank_pdf(), headers=ASHA)
-    assert scan.status_code == 422 and "paste the text" in scan.json()["detail"]
+    assert client.post("/extract-letter", content=b"\x00\x01\x02binary", headers=ASHA).status_code == 415
     assert client.post("/extract-letter", content=b"too short", headers=ASHA).status_code == 422
     assert client.post("/extract-letter", content=b"%PDF-1.4 not a pdf", headers=ASHA).status_code == 422
 
@@ -60,6 +65,101 @@ def test_letter_upload_needs_a_name_and_has_a_size_limit(client, monkeypatch):
 def test_a_very_long_letter_is_cut_and_flagged(client):
     r = client.post("/extract-letter", content=("word " * 6000).encode(), headers=ASHA).json()
     assert r["truncated"] is True and len(r["text"]) == 20000
+
+
+# ---- letters from photos and scans (spec: photo-and-scanned-letters) -----------------------------
+OCR_LETTER = (
+    "Dear Policyholder,\n"
+    "Claim No: CLM-2026-01101   Policy No: HP-778812\n"
+    "Date: 12 September 2026\n"
+    "Your claim of Rs. 1,25,000 has been settled at Rs. 70,000 under clause 2.1 of the policy.\n"
+    "You may appeal within 30 days of this letter."
+)
+needs_tesseract = pytest.mark.skipif(image_text.tesseract_path() is None, reason="Tesseract is not installed")
+
+
+def image_only_pdf(*texts: str) -> bytes:
+    first, *rest = [render_scan(t) for t in texts]
+    return to_bytes(first, "PDF", resolution=150, save_all=True, append_images=rest)
+
+
+@needs_tesseract
+@pytest.mark.parametrize("fmt", ["JPEG", "PNG", "HEIC"])
+def test_a_photo_of_the_letter_is_read(client, fmt):
+    r = client.post("/extract-letter", content=to_bytes(render_photo(OCR_LETTER, seed=5), fmt), headers=ASHA)
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert (body["kind"], body["source"], body["pages"], body["pages_read_by_ocr"]) == ("image", "photo", 1, 1)
+    assert body["confidence"] > 80
+    assert "12 September 2026" in body["text"] and "Rs. 70,000" in body["text"] and "clause 2.1" in body["text"]
+
+
+@needs_tesseract
+def test_a_scanned_pdf_letter_is_read(client):
+    body = client.post("/extract-letter", content=image_only_pdf(OCR_LETTER), headers=ASHA).json()
+    assert (body["kind"], body["source"], body["pages"], body["pages_read_by_ocr"]) == ("pdf", "scanned_pdf", 1, 1)
+    assert "within 30 days" in body["text"]
+
+
+@needs_tesseract
+def test_a_mixed_pdf_reads_the_text_page_and_ocrs_only_the_scan(client):
+    from pypdf import PdfReader, PdfWriter
+
+    writer = PdfWriter()
+    for part in (make_pdf([["Page one has a text layer: your claim is rejected under clause 4.2."]]), image_only_pdf(OCR_LETTER)):
+        for page in PdfReader(io.BytesIO(part)).pages:
+            writer.add_page(page)
+    mixed = io.BytesIO()
+    writer.write(mixed)
+    body = client.post("/extract-letter", content=mixed.getvalue(), headers=ASHA).json()
+    assert (body["source"], body["pages"], body["pages_read_by_ocr"]) == ("scanned_pdf", 2, 1)
+    assert body["text"].index("clause 4.2") < body["text"].index("12 September 2026")  # pages stay in order
+
+
+@needs_tesseract
+def test_unclear_photos_and_blank_scans_get_a_plain_explanation(client):
+    blurry = render_photo(OCR_LETTER).filter(ImageFilter.GaussianBlur(6))
+    for content in (to_bytes(blurry), blank_pdf()):
+        r = client.post("/extract-letter", content=content, headers=ASHA)
+        assert r.status_code == 422 and "good light" in r.json()["detail"]
+    broken = client.post("/extract-letter", content=b"\x89PNG\r\n\x1a\n\x00\x00binary", headers=ASHA)
+    assert broken.status_code == 422 and "damaged" in broken.json()["detail"]
+
+
+@needs_tesseract
+def test_too_many_scanned_pages_are_refused(client, monkeypatch):
+    monkeypatch.setattr(api, "MAX_OCR_PAGES", 1)
+    r = client.post("/extract-letter", content=image_only_pdf(OCR_LETTER, OCR_LETTER), headers=ASHA)
+    assert r.status_code == 422 and "2 scanned pages" in r.json()["detail"]
+
+
+@needs_tesseract
+def test_a_huge_heic_is_refused_with_advice(client, monkeypatch):
+    monkeypatch.setattr(image_text, "MAX_PIXELS_OTHER", 1_000_000)
+    r = client.post("/extract-letter", content=to_bytes(render_scan(OCR_LETTER), "HEIC"), headers=ASHA)
+    assert r.status_code == 413 and "normal camera setting" in r.json()["detail"]
+
+
+def test_other_image_formats_are_refused_before_any_ocr(client):
+    r = client.post("/extract-letter", content=to_bytes(render_scan(OCR_LETTER), "GIF"), headers=ASHA)
+    assert r.status_code == 415 and "JPG, PNG or HEIC" in r.json()["detail"]
+
+
+def test_without_tesseract_photos_get_a_clear_503(client, monkeypatch):
+    monkeypatch.setattr(image_text, "tesseract_path", lambda: None)
+    r = client.post("/extract-letter", content=to_bytes(render_scan(OCR_LETTER)), headers=ASHA)
+    assert r.status_code == 503 and "Paste the text" in r.json()["detail"]
+    text = client.post("/extract-letter", content=LETTER_TEXT.encode(), headers=ASHA)
+    assert text.status_code == 200  # text letters don't need OCR
+
+
+def test_a_letter_checked_after_ocr_gets_a_case_note(client):
+    made = client.post("/cases", json={"letter_text": LETTER_TEXT, "letter_from_ocr": True}, headers=ASHA)
+    assert made.status_code == 201, made.text
+    notes = client.get(f"/cases/{made.json()['case_id']}", headers=ASHA).json()["notes"]
+    assert [n["text"] for n in notes] == [api.OCR_NOTE]
+    plain = client.post("/cases", json={"letter_text": LETTER_TEXT}, headers=ASHA).json()
+    assert client.get(f"/cases/{plain['case_id']}", headers=ASHA).json()["notes"] == []
 
 
 # ---- policies --------------------------------------------------------------------------------------

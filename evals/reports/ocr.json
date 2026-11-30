@@ -1,0 +1,282 @@
+{
+  "font": "DejaVuSans",
+  "tesseract": "tesseract 5.3.4",
+  "summary": {
+    "scan": {
+      "matched": 15,
+      "total": 15
+    },
+    "photo": {
+      "matched": 12,
+      "total": 15
+    }
+  },
+  "rows": [
+    {
+      "case": "C01",
+      "kind": "scan",
+      "match": true,
+      "confidence": 95.7,
+      "refused": null,
+      "differences": {}
+    },
+    {
+      "case": "C01",
+      "kind": "photo",
+      "match": true,
+      "confidence": 91.3,
+      "refused": null,
+      "differences": {}
+    },
+    {
+      "case": "C02",
+      "kind": "scan",
+      "match": true,
+      "confidence": 96.0,
+      "refused": null,
+      "differences": {}
+    },
+    {
+      "case": "C02",
+      "kind": "photo",
+      "match": false,
+      "confidence": 91.6,
+      "refused": null,
+      "differences": {
+        "clause_ref": {
+          "want": [
+            "3.2"
+          ],
+          "got": [
+            "2",
+            "3"
+          ]
+        }
+      }
+    },
+    {
+      "case": "C03",
+      "kind": "scan",
+      "match": true,
+      "confidence": 96.1,
+      "refused": null,
+      "differences": {}
+    },
+    {
+      "case": "C03",
+      "kind": "photo",
+      "match": true,
+      "confidence": 84.0,
+      "refused": null,
+      "differences": {}
+    },
+    {
+      "case": "C04",
+      "kind": "scan",
+      "match": true,
+      "confidence": 96.0,
+      "refused": null,
+      "differences": {}
+    },
+    {
+      "case": "C04",
+      "kind": "photo",
+      "match": true,
+      "confidence": 91.0,
+      "refused": null,
+      "differences": {}
+    },
+    {
+      "case": "C05",
+      "kind": "scan",
+      "match": true,
+      "confidence": 95.5,
+      "refused": null,
+      "differences": {}
+    },
+    {
+      "case": "C05",
+      "kind": "photo",
+      "match": true,
+      "confidence": 88.4,
+      "refused": null,
+      "differences": {}
+    },
+    {
+      "case": "C06",
+      "kind": "scan",
+      "match": true,
+      "confidence": 96.0,
+      "refused": null,
+      "differences": {}
+    },
+    {
+      "case": "C06",
+      "kind": "photo",
+      "match": true,
+      "confidence": 95.8,
+      "refused": null,
+      "differences": {}
+    },
+    {
+      "case": "C07",
+      "kind": "scan",
+      "match": true,
+      "confidence": 96.0,
+      "refused": null,
+      "differences": {}
+    },
+    {
+      "case": "C07",
+      "kind": "photo",
+      "match": false,
+      "confidence": 93.4,
+      "refused": null,
+      "differences": {
+        "clause_ref": {
+          "want": [
+            "1.1"
+          ],
+          "got": []
+        }
+      }
+    },
+    {
+      "case": "C08",
+      "kind": "scan",
+      "match": true,
+      "confidence": 95.8,
+      "refused": null,
+      "differences": {}
+    },
+    {
+      "case": "C08",
+      "kind": "photo",
+      "match": true,
+      "confidence": 91.3,
+      "refused": null,
+      "differences": {}
+    },
+    {
+      "case": "C09",
+      "kind": "scan",
+      "match": true,
+      "confidence": 95.8,
+      "refused": null,
+      "differences": {}
+    },
+    {
+      "case": "C09",
+      "kind": "photo",
+      "match": true,
+      "confidence": 92.7,
+      "refused": null,
+      "differences": {}
+    },
+    {
+      "case": "C10",
+      "kind": "scan",
+      "match": true,
+      "confidence": 95.7,
+      "refused": null,
+      "differences": {}
+    },
+    {
+      "case": "C10",
+      "kind": "photo",
+      "match": true,
+      "confidence": 95.8,
+      "refused": null,
+      "differences": {}
+    },
+    {
+      "case": "A01",
+      "kind": "scan",
+      "match": true,
+      "confidence": 94.2,
+      "refused": null,
+      "differences": {}
+    },
+    {
+      "case": "A01",
+      "kind": "photo",
+      "match": true,
+      "confidence": 94.8,
+      "refused": null,
+      "differences": {}
+    },
+    {
+      "case": "A02",
+      "kind": "scan",
+      "match": true,
+      "confidence": 95.8,
+      "refused": null,
+      "differences": {}
+    },
+    {
+      "case": "A02",
+      "kind": "photo",
+      "match": true,
+      "confidence": 95.7,
+      "refused": null,
+      "differences": {}
+    },
+    {
+      "case": "A03",
+      "kind": "scan",
+      "match": true,
+      "confidence": 95.8,
+      "refused": null,
+      "differences": {}
+    },
+    {
+      "case": "A03",
+      "kind": "photo",
+      "match": true,
+      "confidence": 95.9,
+      "refused": null,
+      "differences": {}
+    },
+    {
+      "case": "A04",
+      "kind": "scan",
+      "match": true,
+      "confidence": 96.1,
+      "refused": null,
+      "differences": {}
+    },
+    {
+      "case": "A04",
+      "kind": "photo",
+      "match": true,
+      "confidence": 91.0,
+      "refused": null,
+      "differences": {}
+    },
+    {
+      "case": "A05",
+      "kind": "scan",
+      "match": true,
+      "confidence": 96.1,
+      "refused": null,
+      "differences": {}
+    },
+    {
+      "case": "A05",
+      "kind": "photo",
+      "match": false,
+      "confidence": 93.0,
+      "refused": null,
+      "differences": {
+        "policy_number": {
+          "want": [
+            "FFP-105671"
+          ],
+          "got": [
+            "FFP-105672"
+          ]
+        }
+      }
+    }
+  ]
+}

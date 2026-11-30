@@ -41,3 +41,12 @@ def test_page_code_never_turns_text_into_html():
     assert not re.search(r"<script(?![^>]*\bsrc=)[^>]*>", page)
     assert not re.search(r"<style|\sstyle=|\son[a-z]+=", page)
     assert "style:" not in script
+
+
+def test_photos_can_be_uploaded_and_ocr_text_must_be_checked_first():
+    script = (WEB_DIR / "assets" / "app.js").read_text(encoding="utf-8")
+    for accepted in (".jpg", ".png", ".heic", "image/heic"):
+        assert accepted in script, accepted
+    # Review stays off while OCR text is unchecked, and the case is told the text came from OCR.
+    assert "(ocrPages > 0 && !checked.checked)" in script
+    assert "letter_from_ocr: ocrPages > 0" in script

@@ -7,7 +7,7 @@
     GET  /cases/{id}/audit         every tool call made on the case
     GET  /policies                 the shared policy plus any you uploaded
     POST /policies?name=...        upload your own policy PDF (raw bytes in the body); only you can use it
-    POST /extract-letter           turn an uploaded PDF or text file into letter text (raw bytes in the body)
+    POST /extract-letter           turn an uploaded PDF, text file or photo into letter text (raw bytes in the body)
     GET  /health, GET /config
     GET  /                         the web page (static files in insurithm/web)
 
@@ -36,6 +36,7 @@ from pydantic import BaseModel, Field
 from .agent.llm import LLM, GeminiLLM, LLMConfigError, LLMError
 from .agent.tools import ToolError, Tools
 from .agent.workflow import AppealRunner, open_runner
+from .image_text import OcrProblem, extract_image_text, extract_scanned_pdf_page, image_kind
 from .pdf_text import PdfProblem, extract_pdf_pages
 
 _OWNER_RE = re.compile(r"^[A-Za-z0-9_.@+\-]{1,64}$")
@@ -45,6 +46,9 @@ WEB_DIR = Path(__file__).parent / "web"
 MAX_LETTER_CHARS = 20000
 MAX_LETTER_BYTES = 5 * 1024 * 1024
 MAX_LETTER_PAGES = 30
+MIN_PAGE_CHARS = 30  # a letter page with less text than this is treated as a scan and read with OCR
+MAX_OCR_PAGES = 10  # scanned pages or photos per letter (spec C3)
+OCR_NOTE = "Letter text was read from a photo or scan and checked by the person."
 MAX_POLICY_BYTES = 15 * 1024 * 1024
 MAX_POLICY_PAGES = 200
 MAX_POLICIES_PER_OWNER = 5
@@ -69,6 +73,7 @@ class NewCase(BaseModel):
     question: str = Field(default="", max_length=1000, description="What the policyholder wants to know (optional)")
     policy_id: str | None = Field(default=None, pattern=r"^[A-Za-z0-9_.\-]{1,64}$")
     case_id: str | None = Field(default=None, pattern=r"^[A-Za-z0-9_\-]{3,64}$")
+    letter_from_ocr: bool = Field(default=False, description="True when the letter text was read from a photo or scan and the person checked it")
 
 
 class Decision(BaseModel):
@@ -109,11 +114,19 @@ def _tidy(text: str) -> str:
 
 def _decode_text(data: bytes) -> str:
     if b"\x00" in data:
-        raise HTTPException(415, "That doesn't look like a text file or a PDF. Upload a .pdf or .txt file, or paste the text.")
+        raise HTTPException(415, "That doesn't look like a text file, a PDF or a photo. Upload a PDF, a text file, or a JPG, PNG or HEIC photo, or paste the text.")
     try:
         return data.decode("utf-8-sig")
     except UnicodeDecodeError:
         return data.decode("cp1252", errors="replace")  # what Notepad on Windows often saves
+
+
+_OCR_TO_HTTP = {"ocr_missing": 503, "unsupported_format": 415, "too_many_pixels": 413}
+
+
+def _ocr_http(problem: OcrProblem, page: int | None = None) -> HTTPException:
+    message = f"Page {page}: {problem.message}" if page else problem.message
+    return HTTPException(_OCR_TO_HTTP.get(problem.code, 422), message)
 
 
 async def read_capped(request: Request, limit: int) -> bytes:
@@ -253,21 +266,53 @@ def create_app(
 
     @app.post("/extract-letter")
     async def extract_letter(request: Request, owner: Owner) -> dict[str, Any]:
-        """Turn an uploaded PDF or text file into text for the letter box. Nothing is stored."""
+        """Turn an uploaded PDF, text file or photo into text for the letter box. Nothing is stored.
+
+        Photos and scanned PDF pages are read with OCR on this server. `source` says where the text
+        came from (text, pdf, scanned_pdf, photo); OCR text must be checked by a person before use.
+        """
         body = await read_capped(request, MAX_LETTER_BYTES)
         pages_read: int | None = None
+        confidence: float | None = None
+        ocr_pages = 0
+        picture = image_kind(body)
         if body.startswith(b"%PDF-"):
-            kind = "pdf"
+            kind, source = "pdf", "pdf"
             try:
                 pages = await extract_pdf_pages(body, max_pages=MAX_LETTER_PAGES)
             except PdfProblem as problem:
                 raise HTTPException(422, problem.message) from problem
+            scanned = [i for i, page in enumerate(pages) if len(page.strip()) < MIN_PAGE_CHARS]
+            if len(scanned) > MAX_OCR_PAGES:
+                raise HTTPException(422, f"This PDF has {len(scanned)} scanned pages. The limit is {MAX_OCR_PAGES}. Upload only the pages of the letter.")
+            scores: list[float] = []
+            for index in scanned:
+                try:
+                    result = await extract_scanned_pdf_page(body, index)
+                except OcrProblem as problem:
+                    raise _ocr_http(problem, page=index + 1 if len(pages) > 1 else None) from problem
+                pages[index] = result.text
+                scores.append(result.confidence)
+            if scanned:
+                source, ocr_pages, confidence = "scanned_pdf", len(scanned), min(scores)  # the weakest page
             pages_read, text = len(pages), _tidy("\n\n".join(pages))
+        elif picture is not None:
+            kind, source = "image", "photo"
+            if picture == "unsupported":
+                raise HTTPException(415, "This kind of image can't be read here. Send the photo as a JPG, PNG or HEIC file.")
+            try:
+                result = await extract_image_text(body)
+            except OcrProblem as problem:
+                raise _ocr_http(problem) from problem
+            pages_read, ocr_pages, confidence, text = 1, 1, result.confidence, _tidy(result.text)
         else:
-            kind, text = "text", _tidy(_decode_text(body))
+            kind, source, text = "text", "text", _tidy(_decode_text(body))
         if len(text) < 20:
-            raise HTTPException(422, "No readable text was found in that file. If it is a scan or a photo, paste the text instead.")
-        return {"text": text[:MAX_LETTER_CHARS], "kind": kind, "pages": pages_read, "truncated": len(text) > MAX_LETTER_CHARS}
+            raise HTTPException(422, "No readable text was found in that file. Upload the letter as a PDF, a text file or a photo, or paste the text.")
+        return {
+            "text": text[:MAX_LETTER_CHARS], "kind": kind, "pages": pages_read, "truncated": len(text) > MAX_LETTER_CHARS,
+            "source": source, "confidence": confidence, "pages_read_by_ocr": ocr_pages,
+        }
 
     @app.post("/cases", status_code=201)
     async def create_case(body: NewCase, owner: Owner) -> dict[str, Any]:
@@ -287,6 +332,10 @@ def create_app(
                 "create_case", owner_id=owner, policy_id=policy_id, letter_text=body.letter_text, case_id=body.case_id,
                 question=body.question.strip(),
             )
+            if body.letter_from_ocr:  # record that a person checked text that came from OCR
+                await tools_of().tracker.call(
+                    "add_note", owner_id=owner, case_id=made["case_id"], text=OCR_NOTE, author="system", dedupe_key="letter-from-ocr",
+                )
         except ToolError as err:
             raise _http(err) from err
         return {"case_id": made["case_id"], "status": made["status"], "policy_id": policy_id}

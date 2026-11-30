@@ -117,6 +117,18 @@ Everything above is implemented and tested, and the agent and the baseline have 
 
 Retrieval alone (BM25 on the 30 answerable policy questions) has been measured: Recall@1 0.667, Recall@3 0.933, Recall@5 1.000, MRR 0.797.
 
+**Reading photos and scans** (`python -m insurithm.evals.ocr_eval`, Tesseract 5.3.4, 30 Nov 2026). Each of the 15 sample letters was rendered as a clean scan and as a tilted, blurred "phone photo". A letter counts only if every date, amount, clause number, appeal window, claim number and policy number reads back exactly.
+
+| | Every fact read correctly |
+| --- | --- |
+| Scans | 15 of 15 |
+| Computer-made photos | 12 of 15 (missed: clause 3.2, clause 1.1, one digit of a policy number) |
+| Real phone photos | not measured yet (`data/gold/photos/` is empty) |
+
+Those three misses are exactly the kind that change an appeal, which is why OCR text has to be checked by a person. These photos were made by a computer, so real ones will do worse. The font alone made a big difference: Pillow's thin built-in font scored 6 of 15 on photos, against 12 for DejaVu Sans.
+
+On the Render free plan's limits (512 MB, 0.1 CPU, measured in a cgroup with the real API and both MCP servers running), one page took 9 to 13 seconds to read. The whole service peaked at 260 to 370 MB, against 180 MB idle. Those numbers cover a 12 MP JPEG, a 12 MP HEIC, a 24 MP HEIC and a one-page scanned PDF.
+
 ## Quick start
 
 Python 3.11 or newer (the test suite passes on 3.11, 3.12 and 3.13).
@@ -155,9 +167,21 @@ pip install -e ".[dev]"
 
 Use `-k 5` with the search command to see more results, and `--policy path\to\other.pdf` to search a different policy.
 
+### Photos and scanned letters (Tesseract)
+
+Reading a photo or a scanned PDF needs Tesseract OCR on the machine. Everything else works without it, and the OCR tests skip themselves.
+
+- Linux: `sudo apt install tesseract-ocr`
+- macOS: `brew install tesseract`
+- Windows: install it with the UB Mannheim installer. The default `C:\Program Files\Tesseract-OCR\tesseract.exe` is found on its own. For anywhere else, set the path: `$env:TESSERACT_CMD = "D:\Tools\Tesseract-OCR\tesseract.exe"`
+
+```
+python -m insurithm.evals.ocr_eval    # can the facts of each sample letter be read back from a scan and a photo?
+```
+
 ### Web page
 
-The API also serves a small black-and-white page at `/`. You say what the problem is or what you want to know, paste the rejection letter or upload it (PDF or text), and pick the policy to check it against. You can upload your own policy PDF too; only you can see and use what you upload. Then you read each point next to the policy text it quotes and approve or reject. It is plain HTML, CSS and JavaScript in `src/insurithm/web/`, with no build step.
+The API also serves a small black-and-white page at `/`. You say what the problem is or what you want to know, paste the rejection letter or upload it (PDF, text file or a photo), and pick the policy to check it against. A photo (JPG, PNG or HEIC) or a scanned PDF is read with OCR on the server. The text shows up in the box, and Review stays off until you tick that you've checked it against the letter. For a letter on several pages, add up to 10 photos in order. The photo itself is never stored and never sent to the model. You can upload your own policy PDF too; only you can see and use what you upload. Then you read each point next to the policy text it quotes and approve or reject. It is plain HTML, CSS and JavaScript in `src/insurithm/web/`, with no build step.
 
 ```
 python examples/demo_server.py     # no API key; the model is scripted, so use "Use a sample letter"
@@ -191,11 +215,21 @@ Files go in as the raw request body (no multipart form):
 
 ```
 curl -s -X POST localhost:8000/extract-letter -H 'X-Owner-Id: asha' --data-binary @letter.pdf      # returns the letter text
+curl -s -X POST localhost:8000/extract-letter -H 'X-Owner-Id: asha' --data-binary @letter.heic     # a photo: "source": "photo", plus an OCR confidence
 curl -s -X POST 'localhost:8000/policies?name=my-policy.pdf' -H 'X-Owner-Id: asha' --data-binary @my-policy.pdf
 curl -s localhost:8000/policies -H 'X-Owner-Id: asha'                                              # shared policy plus yours
 ```
 
-Limits: letters up to 5 MB and 30 pages, policies up to 15 MB and 200 pages, 5 uploaded policies per person. Text PDFs only, so a scan or a photo has to be turned into text first. An uploaded policy is saved under `insurithm_data/policies/` (git-ignored) and stays there; there is no delete button yet.
+Limits: letters up to 5 MB and 30 pages, policies up to 15 MB and 200 pages, 5 uploaded policies per person. A letter can be text, a PDF (with text or scanned, up to 10 scanned pages) or a photo: JPG up to 50 megapixels, PNG and HEIC up to 24. Text read by OCR comes back with `"source": "photo"` or `"scanned_pdf"`, and a person has to check it before it's used. When a case is opened with `"letter_from_ocr": true`, the case notes record that. Policies must be text PDFs. An uploaded policy is saved under `insurithm_data/policies/` (git-ignored) and stays there; there is no delete button yet.
+
+### Run with Docker
+
+Render uses the `Dockerfile` (`render.yaml` sets `runtime: docker`). Docker is needed because Tesseract is a system package.
+
+```
+docker build -t insurithm .
+docker run -p 8000:8000 --env-file .env insurithm
+```
 
 ### Run the comparison
 
@@ -237,9 +271,10 @@ src/insurithm/
   agent/tools.py               MCP client
   agent/workflow.py            LangGraph workflow, approval step, runner
   agent/baseline.py            non-agentic retrieve-then-answer baseline
+  pdf_text.py, image_text.py   read uploaded PDFs, and photos or scans (Tesseract OCR), in a child process
   api.py                       FastAPI app
   web/                         the web page (index.html, assets/app.css, assets/app.js)
-  evals/                       retrieval eval, agent-vs-baseline comparison
+  evals/                       retrieval eval, agent-vs-baseline comparison, OCR eval
 data/policies/                 synthetic policy (fictional insurer)
 data/gold/                     30 policy questions, 15 appeal cases
 tests/                         pytest suite
@@ -248,11 +283,14 @@ examples/demo_server.py        the web page with a scripted model, no API key
 scripts/                       generator for the synthetic policy PDF
 .github/workflows/tests.yml    runs pytest on Python 3.11, 3.12, 3.13
 docs/                          architecture, evaluation
+intent/, spec/, plan/          one file each per change: the problem, the agreed design, the build plan
+CLAUDE.md, .claude/            project rules, a safety skill and edit hooks for Claude Code
+Dockerfile                     the image Render runs (installs Tesseract)
 ```
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+MIT. See [LICENSE](LICENSE). Reading iPhone HEIC photos uses `pillow-heif`, whose wheels bundle libheif and libde265 (LGPL-3.0) and x265 (GPL-2.0).
 
 ## Data
 
@@ -262,7 +300,7 @@ The policy in `data/policies/` and every letter in `data/gold/` are fictional. N
 
 - The citation check proves a quotation exists where it is said to be. It does not prove the quotation means what the claim says; a word-overlap test catches obviously unrelated citations, and a person approves the result.
 - The policy and the test cases were written by the same person, and there are only 15 cases. Treat any score as a check that the system behaves as designed, not as an accuracy figure.
-- Text PDFs only (no OCR, tables are not parsed). Each review checks one policy. A policy that doesn't number its clauses like 4.2 is split by length instead, so quotes and page numbers still work but clause labels and the clause lookup don't.
+- Policies must be text PDFs (no OCR for policies, and tables are not parsed). Letters can be photos or scans, read by Tesseract in English only. OCR can misread a digit or a clause number (see the OCR results above), which is why the page makes the person check the text first. Each review checks one policy. A policy that doesn't number its clauses like 4.2 is split by length instead, so quotes and page numbers still work but clause labels and the clause lookup don't.
 - Uploaded files are untrusted and are read in a separate process with a time limit, but there is no virus scan, no rate limit, and no way to delete an upload from the page.
 - The web page is a thin front for the API. It has no real login, and it was checked in Chromium only.
 - Authentication is a header stub, there is no rate limiting, and data is not encrypted at rest.

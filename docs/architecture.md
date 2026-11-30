@@ -98,6 +98,14 @@ callers would pass the owner id into every policy tool, as `claims-tracker` does
 **Reading untrusted PDFs.** Parsing happens in a child process (`pdf_text.py`) with a 30 second limit and, where
 the operating system supports it, a 1 GiB memory limit. The API process never parses an upload itself.
 
+**Reading photos and scanned pages.** `image_text.py` works the same way. The file type comes from the first bytes
+(JPEG, PNG or HEIC), and the pixel count is read from the header before anything is decoded (JPEG up to 50 MP,
+decoded at half size above 24 MP; PNG and HEIC up to 24 MP). A child process fixes the rotation from EXIF, shrinks
+the page to at most 2500 px and runs Tesseract on one thread, with 30 seconds per image. A PDF page with almost
+no text layer is rendered with pypdfium2 and read the same way, at most 10 such pages per letter. Only the text
+comes back. The image is not stored, not logged and not sent anywhere. OCR text goes to the letter box marked
+as such, and the page won't open a case until the person ticks that they've checked it.
+
 ## Threat notes
 
 | Risk | What stops it |
@@ -106,11 +114,12 @@ the operating system supports it, a 1 GiB memory limit. The API process never pa
 | The model invents a clause or a quotation | `verify.py` drops it; if nothing is left the answer is "insufficient evidence". |
 | One user reads or changes another user's case | Owner scoping in `claims-tracker`; refused attempts are written to the audit log as `denied`. |
 | Sensitive text in logs | The audit log stores a SHA-256 of each call's arguments, never the arguments. |
-| An uploaded PDF is hostile or enormous | Size, page and count limits; parsed in a child process with time and memory limits; files that fail to load are skipped. |
+| An uploaded PDF or photo is hostile or enormous | Size, page and count limits; pixel limits checked from the image header before decoding; parsed in a child process with time and memory limits and no secrets in its environment; files that fail to load are skipped. |
+| OCR misreads a date, amount or clause number | The page shows a notice and keeps Review off until the person ticks that they've checked the text. The case notes record that the letter came from OCR. `ocr_eval` measures how often every fact survives. |
 | One user uses or sees another user's uploaded policy | Private owner prefix checked by the API when listing and when opening a case (`test_uploads.py`). The policy server itself does not check owners. |
 | Text from the page reaches the browser as HTML | The page builds everything with text nodes, and a Content-Security-Policy forbids inline and third-party scripts. `test_web.py` fails if `innerHTML` or inline script appears. |
 | API key leaks | Sent in a header, never in a URL or an error message; not passed to the tool servers; `.env` is git-ignored. |
 
 Not handled: real authentication (the `X-Owner-Id` header is a stand-in), rate limiting, encryption at rest,
-virus scanning of uploads, deleting an upload, scanned or image-only PDFs, tables, or more than a few policies
+virus scanning of uploads, deleting an upload, scanned policies, tables, or more than a few policies
 at once.
