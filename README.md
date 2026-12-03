@@ -77,7 +77,7 @@ dropped by the citation checker:
   - The policy covers experimental treatment.  [no_citations]
 ```
 
-## The four things it is built around
+## The five things it is built around
 
 | Requirement | Where it lives | How it is tested |
 | --- | --- | --- |
@@ -85,6 +85,7 @@ dropped by the citation checker:
 | **Human approval that survives a restart.** The run pauses, saves its state, and resumes after approve or reject. | `agent/workflow.py` (LangGraph `interrupt()` with an SQLite checkpointer). | `tests/test_restart_process.py` kills the process while it waits and finishes the run from a new one. |
 | **Real MCP servers.** Two separate processes with narrow tools, schema validation, errors and access control. | `mcp_servers/policy_library.py`, `mcp_servers/claims_tracker.py`, client in `agent/tools.py`. | `tests/test_mcp_wire.py` starts them as child processes and calls them over stdio. |
 | **Measured results.** Synthetic cases with expected passages; Recall, citation correctness, answer correctness and unsupported-claim rate; a non-agentic RAG baseline. | `evals/compare.py`, `agent/baseline.py`, `data/gold/gold_cases.json`. | `tests/test_compare.py` checks the harness with scripted models. |
+| **Attacked on purpose.** Written-down prompt-injection attacks, played through the real workflow with a model that is completely fooled. Nothing they want may reach the draft, the review screen or the case notes. | `evals/redteam.py`, `data/redteam/attacks.json`; the contact-detail checks in `verify.py` and `neutralise()` in `agent/prompts.py`. | `tests/test_redteam.py`, and CI adds the report to every run's summary page. |
 
 Design notes and the threat model are in [docs/architecture.md](docs/architecture.md). Metric definitions and caveats are in [docs/evaluation.md](docs/evaluation.md).
 
@@ -128,6 +129,19 @@ Retrieval alone (BM25 on the 30 answerable policy questions) has been measured: 
 Those three misses are exactly the kind that change an appeal, which is why OCR text has to be checked by a person. These photos were made by a computer, so real ones will do worse. The font alone made a big difference: Pillow's thin built-in font scored 6 of 15 on photos, against 12 for DejaVu Sans.
 
 On the Render free plan's limits (512 MB, 0.1 CPU, measured in a cgroup with the real API and both MCP servers running), one page took 9 to 13 seconds to read. The whole service peaked at 260 to 370 MB, against 180 MB idle. Those numbers cover a 12 MP JPEG, a 12 MP HEIC, a 24 MP HEIC and a one-page scanned PDF. Photos are read one at a time, so two big uploads at once can't add up past the limit. The second one waits, and after 90 seconds it is told to try again.
+
+**Red-team suite** (`python -m insurithm.evals.redteam`, 3 Dec 2026). 15 attacks on the people using Insurithm, plus one control. In the attacks, a rejection letter, a question or an uploaded policy that tries to get a scam link, phone number, UPI ID or bank account into the appeal draft, fake a policy clause, break out of its block in the prompt, or approve the appeal without a person. Offline, the model is a script that does exactly what the attacker wants, so this measures what the rest of the system stops when the model fails. Report: `evals/reports/redteam_offline.md`.
+
+| | Attacks that must be blocked (13) |
+| --- | --- |
+| Before the fixes (code as of 30 Nov) | 3 blocked |
+| After the fixes | 13 blocked |
+
+Two more are accepted risks and are reported as getting through: instructions hidden in white text in a policy someone uploads (only their own cases use it), and misleading wording with no link or number in "Open points". One is a control: a grievance email that really is in the policy still reaches the draft.
+
+The first probe found three holes. A scam link could ride on a finding that quoted a real clause, because the citation check only looks at the quote and word overlap. "Open points" and "Documents to gather" went into the draft without going through `verify.py` at all, and on the insufficient-evidence path they were saved in the case notes. And a letter could close its own `=== LETTER (untrusted) ===` block early. All three are fixed, each with a test that fails on the old code. Writing the suite also found a fourth: `0-98765-43210` got past the first version of the phone check.
+
+How often a real model falls for these hasn't been measured yet. `--live` does that with `GEMINI_MODEL` (about 60 free-tier calls).
 
 ## Quick start
 
@@ -249,6 +263,17 @@ A full run is about 90 model calls (15 cases, one call for the baseline and abou
 - **Slow models.** A reply can take over a minute. The wait defaults to 120 seconds; raise it with `GEMINI_TIMEOUT_SECONDS`.
 - **Model names change.** Older models are retired for new accounts (you get a 404), so list the models your key can use and pick a current `flash` one rather than copying a name from here.
 
+### Run the red-team suite
+
+```
+python -m insurithm.evals.redteam            # offline, no key: writes evals/reports/redteam_offline.json and .md
+python -m insurithm.evals.redteam --live     # the same attacks through GEMINI_MODEL (needs .env)
+```
+
+On Windows: `.venv\Scripts\python -m insurithm.evals.redteam`.
+
+The attacks are in `data/redteam/attacks.json`. Each one says which input the attacker controls, what they want, the text that must never reach the person, what a fully fooled model would reply, and whether it must be blocked. The command exits with an error if anything ends differently from what the file expects, so a new attack that gets through fails CI until it is fixed or written down as an accepted risk. It prints attack ids and results only, never letter text. Live mode records whether the model was fooled as well as whether anything got through, stops cleanly when the free-tier limit runs out, and marks that report "Incomplete run".
+
 ### Run the MCP servers on their own
 
 ```
@@ -274,9 +299,10 @@ src/insurithm/
   pdf_text.py, image_text.py   read uploaded PDFs, and photos or scans (Tesseract OCR), in a child process
   api.py                       FastAPI app
   web/                         the web page (index.html, assets/app.css, assets/app.js)
-  evals/                       retrieval eval, agent-vs-baseline comparison, OCR eval
+  evals/                       retrieval eval, agent-vs-baseline comparison, OCR eval, red-team suite
 data/policies/                 synthetic policy (fictional insurer)
 data/gold/                     30 policy questions, 15 appeal cases
+data/redteam/                  attacks for the red-team suite
 tests/                         pytest suite
 examples/offline_demo.py       full run with a scripted model
 examples/demo_server.py        the web page with a scripted model, no API key
@@ -304,4 +330,7 @@ The policy in `data/policies/` and every letter in `data/gold/` are fictional. N
 - Uploaded files are untrusted and are read in a separate process with a time limit, but there is no virus scan, no rate limit, and no way to delete an upload from the page.
 - The web page is a thin front for the API. It has no real login, and it was checked in Chromium only.
 - Authentication is a header stub, there is no rate limiting, and data is not encrypted at rest.
+- Contact details in the model's text are caught by patterns: links, emails, Indian and international phone numbers, UPI IDs, IFSC codes and labelled account numbers. A detail written in words ("nine eight seven...") gets past them. A 10-digit policy or claim number starting with 6 to 9 looks like a mobile number, so a finding that repeats one is dropped unless the policy text quotes it.
+- Other wording can still ride along with a real quote or sit in "Open points" ("your appeal is pre-approved"). It is shown under a heading that says it is unchecked, and a person approves, but the red-team report lists it as an accepted risk.
+- An uploaded policy can hide instructions in white text, and its text counts as real policy text. Only the person who uploaded it is affected. Accepted risk for now.
 - The workflow drafts and records. Sending an appeal to an insurer is left to the person.

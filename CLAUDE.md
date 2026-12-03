@@ -8,7 +8,7 @@ Evidence-grounded agent for health insurance appeals. FastAPI, a LangGraph workf
 - Whole flow without a key: `python examples/offline_demo.py`
 - Web page without a key: `python examples/demo_server.py`, then open http://127.0.0.1:8000
 - Real model: `uvicorn insurithm.api:app_from_env --factory` (needs `.env`)
-- Evals: `python -m insurithm.evals.retrieval_eval`, `python -m insurithm.evals.ocr_eval` and `python -m insurithm.evals.compare --limit 2`
+- Evals: `python -m insurithm.evals.retrieval_eval`, `python -m insurithm.evals.ocr_eval`, `python -m insurithm.evals.redteam` (no key) and `python -m insurithm.evals.compare --limit 2`
 - OCR needs Tesseract (`TESSERACT_CMD` on Windows if it isn't on PATH). Without it, the OCR tests skip.
 
 ## How changes are made

@@ -37,3 +37,15 @@ Each step ends with `pytest` green before the next one starts.
 - **`neutralise()` changes a quote the model then copies.** It only touches lines that start with a marker or a fake header, and `verify.py` matches against the real chunk text, so the worst case is one dropped citation on a line that was spoofing. A test covers it.
 - **Existing tests change.** None should. If one does, stop and look before changing it.
 - **The suite gets slow.** Each attack starts a workflow against MCP servers that are already running. One shared `Tools` for the whole suite keeps it to a few seconds.
+
+## Changes during the work
+3 Dec 2026, while building:
+- **Removed points are masked too.** The review screen lists the points the checker removed, with their text, so a dropped scam link would still show there. `verify_finding` now masks contact details in every removed claim (for example "[link removed]"), and the page has a plain-English label for `contact_detail_not_in_quote`. The intent already covers the review screen. Spec R2 named only the supported findings, so the runner also counts a contact detail in the removed list as getting through.
+- **A third expected value, `must_reach`,** for the control in spec section 3 (a real grievance email in the policy). R1 named only `blocked` and `accepted_risk`.
+- **One more accepted risk, RT16:** misleading wording with no link or number in "Open points". This is C5 applied to open points, written down rather than hidden.
+- **The suite found a bug in step 2:** `0-98765-43210` got past the phone pattern (no separator was allowed after a leading 0). Fixed, and added to the pattern tests.
+- **The prompt check also flags a repeated evidence header.** RT08's fake header reused a real chunk id, so "not a real chunk" alone missed it on the old code.
+- **N3 covers run 2 only.** The saved run 1 report keeps no claim text. The test checks the 25 claims in run 2 (agent and baseline).
+- **Uploaded policies for the attacks are written by a small built-in PDF writer** (`redteam.simple_pdf`), so the runner needs no dev dependency and no binary files are committed. A hidden line is drawn in white.
+- **`CLAUDE.md`:** the red-team command added to the Evals line.
+- **Result against the code before the fixes** (same suite, run in a worktree of the commit before step 1): 3 of 13 blocked. After: 13 of 13.
