@@ -14,7 +14,10 @@ RUN useradd --create-home --uid 10001 app
 WORKDIR /app
 COPY --chown=app:app . .
 # Editable install, as before, so the shared policy in data/ is found next to the code.
-RUN pip install -e .
+# WORKDIR leaves /app owned by root, so give the app user its data folder (SQLite files, uploaded policies).
+RUN pip install -e . \
+    && mkdir -p insurithm_data \
+    && chown app:app /app insurithm_data
 USER app
 
 EXPOSE 8000
