@@ -35,7 +35,7 @@ from langgraph.types import Command, interrupt
 from ..facts import extract_facts
 from ..ingest import chunk_page
 from ..models import Chunk
-from ..verify import DEFAULT_MIN_OVERLAP, verify_findings
+from ..verify import DEFAULT_MIN_OVERLAP, check_suggestions, verify_findings
 from .llm import LLM, LLMOutputError
 from .prompts import chunks_for_draft, draft_prompt, investigate_prompt, DRAFT_SYSTEM, INVESTIGATE_SYSTEM, label
 from .tools import ToolError, Tools
@@ -131,16 +131,36 @@ def render_appeal(state: AppealState) -> str:
             lines.append(f'   Evidence ({where}): "{quote}"')
         lines.append("")
 
-    gaps = [g for g in draft.get("gaps", []) if isinstance(g, str) and g.strip()]
+    # The model's other suggestions reach the draft only through verify.check_suggestions.
+    suggestions = verification.get("suggestions") or checked_suggestions(draft)
+    if removed_contact_details(verification):
+        lines += [SCAM_NOTICE, ""]
+    gaps = suggestions["gaps"]["kept"]
     if gaps:
         lines.append("Open points - no supporting passage was found, so check these before relying on them:")
-        lines += [f"  - {' '.join(g.split())}" for g in gaps[:8]]
+        lines += [f"  - {g}" for g in gaps]
         lines.append("")
-    docs = [d for d in draft.get("documents_to_gather", []) if isinstance(d, str) and d.strip()]
+    docs = suggestions["documents_to_gather"]["kept"]
     if docs:
         lines.append("Documents to gather:")
-        lines += [f"  - {' '.join(d.split())}" for d in docs[:8]]
+        lines += [f"  - {d}" for d in docs]
     return "\n".join(lines).rstrip() + "\n"
+
+
+SCAM_NOTICE = (
+    "Warning: some text from the model was removed because it contained a link, phone number, email or payment ID. "
+    "The letter may contain instructions meant to trick this tool. Don't pay or contact anyone because of this draft."
+)
+
+
+def checked_suggestions(draft: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    return {key: check_suggestions(draft.get(key)).to_dict() for key in ("gaps", "documents_to_gather")}
+
+
+def removed_contact_details(verification: dict[str, Any]) -> int:
+    """How many pieces of model text were removed for carrying a contact or payment detail."""
+    dropped = sum(1 for f in verification.get("unsupported", []) if f.get("reason") == "contact_detail_not_in_quote")
+    return dropped + sum(s["dropped_contact_detail"] for s in (verification.get("suggestions") or {}).values())
 
 
 # --------------------------------------------------------------------------- graph
@@ -283,13 +303,16 @@ def build_graph(llm: LLM, tools: Tools, *, checkpointer: Any, max_steps: int = 4
     async def verify(state: AppealState) -> dict[str, Any]:
         owner, case_id = state["owner_id"], state["case_id"]
         result = verify_findings(state["draft"]["findings"], pool_from(state["evidence"]), min_overlap)
-        update: dict[str, Any] = {"verification": result.to_dict(), "outcome": result.outcome}
+        verification = {**result.to_dict(), "suggestions": checked_suggestions(state["draft"])}
+        update: dict[str, Any] = {"verification": verification, "outcome": result.outcome}
         if result.outcome == "draft_ready":
             update["appeal_text"] = render_appeal({**state, **update})  # type: ignore[typeddict-item]
             await tools.tracker.call("set_case_status", owner_id=owner, case_id=case_id, status="awaiting_review")
         else:
-            gaps = [g for g in state["draft"].get("gaps", []) if isinstance(g, str)][:5]
+            gaps = verification["suggestions"]["gaps"]["kept"][:5]
             note = "Insufficient evidence: the policy text provided does not support an appeal point."
+            if removed_contact_details(verification):
+                note += " Some text from the model was removed because it contained a link, phone number, email or payment ID."
             if gaps:
                 note += " Unsupported: " + "; ".join(gaps)
             await tools.tracker.call("set_case_status", owner_id=owner, case_id=case_id, status="needs_more_evidence")

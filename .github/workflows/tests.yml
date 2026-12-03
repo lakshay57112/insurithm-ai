@@ -29,6 +29,15 @@ jobs:
         run: |
           set -o pipefail
           python -m pytest -q -rfE --tb=short 2>&1 | tee pytest.log
+      - name: Red-team report
+        if: always() && runner.os == 'Linux' && matrix.python-version == '3.13'
+        shell: bash
+        run: |
+          set +e  # add the report to the run's summary page even when an attack got through
+          python -m insurithm.evals.redteam --out-dir "$RUNNER_TEMP/redteam"
+          status=$?
+          cat "$RUNNER_TEMP/redteam/redteam_offline.md" >> "$GITHUB_STEP_SUMMARY"
+          exit $status
       - name: Summarise failures
         if: failure()
         shell: bash

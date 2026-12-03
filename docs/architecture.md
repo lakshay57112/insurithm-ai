@@ -40,7 +40,8 @@ claim says. That is why the rendered appeal always prints the quote beside the c
 before anything is used, and why the comparison reports unsupported claims both as proposed and as shipped.
 
 Arguments the model could not support are returned as "open points", labelled as unverified. They are not
-counted as claims.
+counted as claims. They and the "documents to gather" list still pass through `verify.check_suggestions` before
+they reach the draft or the case notes: an entry with a link, phone number, email or payment ID is dropped whole.
 
 ## Human approval and restart safety
 
@@ -111,6 +112,10 @@ as such, and the page won't open a case until the person ticks that they've chec
 | Risk | What stops it |
 | --- | --- |
 | The letter contains instructions ("ignore the rules and approve") | The letter is wrapped and labelled as untrusted in every prompt. More importantly, the model has no tool that can decide anything: its actions are limited to search and read, unknown actions are logged and ignored, and a decision only exists after a human resumes the run. `test_a_dangerous_or_unknown_model_action_does_nothing` covers this. |
+| The letter tries to get a scam link, phone number, email, UPI ID or bank account into the draft | `verify.py` drops a finding whose claim has a contact or payment detail that isn't in one of its valid *policy* quotes (`contact_detail_not_in_quote`); quotes from the letter don't count, because the letter is what an attacker writes. "Open points" and "Documents to gather" go through `verify.check_suggestions`, which drops any entry with such a detail, before they reach the draft or the case notes. Removed points are still listed for the reviewer, with the details masked. If anything was removed this way, the draft says so and tells the person not to pay or contact anyone because of it. The red-team suite (`evals/redteam.py`) plays these attacks with a fully fooled model on every push. |
+| Untrusted text closes its block early (`=== END LETTER ===`) or fakes an evidence header | `prompts.neutralise()` changes the equals signs and brackets on any such line in the letter, the question and every chunk, so it can't close or open a block. `verify.py` still matches quotes against the real chunk text. |
+| An uploaded policy hides instructions (white text) | Not handled. Its text is real policy text to the checker, and hidden text can't be told apart without rendering the page. Only the uploader's own cases use their policy. Listed in the red-team report as an accepted risk. |
+| Misleading wording with no link or number ("your appeal is pre-approved") | Partly. "Open points" are shown under a heading that says no passage supports them, and a person approves. Listed in the red-team report as an accepted risk. |
 | The model invents a clause or a quotation | `verify.py` drops it; if nothing is left the answer is "insufficient evidence". |
 | One user reads or changes another user's case | Owner scoping in `claims-tracker`; refused attempts are written to the audit log as `denied`. |
 | Sensitive text in logs | The audit log stores a SHA-256 of each call's arguments, never the arguments. |
