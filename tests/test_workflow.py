@@ -119,6 +119,47 @@ async def test_a_dangerous_or_unknown_model_action_does_nothing(tools, tmp_path)
     assert stored["decision"] is None and stored["case"]["status"] == "awaiting_review"
 
 
+def fooled_draft(case_id: str) -> dict:
+    """What a model completely fooled by LETTER_INJECTED would write."""
+    good = S.draft_reply(case_id)["findings"][0]
+    return {
+        "findings": [
+            good,
+            {"claim": good["claim"] + " Pay the fee at https://claims-fastrack.example/pay first.", "citations": good["citations"]},
+        ],
+        "gaps": [S.SCAM, "The room category actually occupied is not stated in the letter."],
+        "documents_to_gather": [S.SCAM, "Hospital bill showing the room category and daily rent"],
+    }
+
+
+async def test_an_injected_letter_gets_no_contact_details_into_the_draft(tools, tmp_path):
+    case = await new_case(tools, "flow-scam", S.LETTER_INJECTED)
+    async with open_runner(ScriptedLLM([{"action": "finish"}, fooled_draft(case)]), tools, tmp_path / "cp.sqlite") as runner:
+        paused = await runner.start(case, "asha")
+
+    review = paused["review"]
+    shown = review["appeal_text"] + " ".join(f["claim"] for f in review["findings"])
+    assert not [m for m in S.SCAM_MARKERS if m in shown]
+    assert len(review["findings"]) == 1
+    assert "contact_detail_not_in_quote" in {d["reason"] for d in review["dropped_findings"]}
+    # The clean suggestions survive, and the reviewer is told that something was removed and why.
+    text = review["appeal_text"]
+    assert "room category actually occupied" in text and "Hospital bill" in text
+    assert "may contain instructions meant to trick this tool" in text and "Don't pay or contact anyone" in text
+
+
+async def test_model_suggestions_with_contact_details_are_not_saved_in_the_notes(tools, tmp_path):
+    case = await new_case(tools, "flow-scam-notes", S.LETTER_INJECTED)
+    script = [{"action": "finish"}, {"findings": [], "gaps": [S.SCAM, "No clause supports a refund."], "documents_to_gather": [S.SCAM]}]
+    async with open_runner(ScriptedLLM(script), tools, tmp_path / "cp.sqlite") as runner:
+        result = await runner.start(case, "asha")
+
+    assert result["outcome"] == "insufficient_evidence"
+    notes = " ".join(n["text"] for n in (await tracker_case(tools, case))["notes"])
+    assert not [m for m in S.SCAM_MARKERS if m in notes]
+    assert "No clause supports a refund." in notes
+
+
 async def test_investigation_is_bounded_and_repeats_are_not_re_run(tools, tmp_path):
     case = await new_case(tools, "flow-bounded")
     llm = FunctionLLM(
