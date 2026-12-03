@@ -411,9 +411,22 @@ function homeView(initialPolicies) {
   const go = h("button", { class: "btn", type: "submit", disabled: true }, "Review letter");
   const sample = h("button", { class: "btn ghost", type: "button" }, "Use a sample letter");
   const picker = h("select", { class: "text", id: "policy" });
-  const letterFile = h("input", { type: "file", accept: ".pdf,.txt,application/pdf,text/plain", hidden: true, "aria-label": "Letter file" });
+  const PHOTO_TYPES = ".jpg,.jpeg,.png,.heic,.heif,image/jpeg,image/png,image/heic,image/heif";
+  const MAX_PHOTO_PAGES = 10;
+  const letterFile = h("input", { type: "file", accept: `.pdf,.txt,application/pdf,text/plain,${PHOTO_TYPES}`, hidden: true, "aria-label": "Letter file" });
+  const pageFile = h("input", { type: "file", accept: PHOTO_TYPES, hidden: true, "aria-label": "Next page of the letter" });
   const policyFile = h("input", { type: "file", accept: ".pdf,application/pdf", hidden: true, "aria-label": "Policy file" });
-  const letterButton = h("button", { class: "link small", type: "button" }, "Upload a PDF or text file");
+  const letterButton = h("button", { class: "link small", type: "button" }, "Upload a PDF, text file or photo");
+  // Text read from a photo or scan has to be checked by the person before it is used (spec R4).
+  const checked = h("input", { type: "checkbox", id: "ocr-checked" });
+  const addPage = h("button", { class: "btn ghost small-btn", type: "button" }, "Add another page");
+  const ocrNotice = h(
+    "div",
+    { class: "ocr-check", hidden: true },
+    h("p", null, h("strong", null, "Read from a photo. "), "Check every date, amount and clause number against your letter, and fix anything that's wrong."),
+    h("div", { class: "ocr-row" }, h("label", { class: "check", for: "ocr-checked" }, checked, " I've checked the text against my letter"), addPage),
+  );
+  let ocrPages = 0; // pages in the letter box that came from OCR; 0 means the text was typed or came from a text file
   const policyButton = h("button", { class: "btn ghost small-btn", type: "button" }, "Upload your own policy (PDF)");
 
   function fail(message) {
@@ -423,7 +436,14 @@ function homeView(initialPolicies) {
 
   function sync() {
     count.textContent = `${letter.value.length.toLocaleString("en-US")} / 20,000`;
-    go.disabled = letter.value.trim().length < 20;
+    go.disabled = letter.value.trim().length < 20 || (ocrPages > 0 && !checked.checked);
+  }
+
+  function setOcr(pages, fromPhotos) {
+    ocrPages = pages;
+    checked.checked = false; // new OCR text needs a new check
+    ocrNotice.hidden = pages === 0;
+    addPage.hidden = !fromPhotos || pages >= MAX_PHOTO_PAGES;
   }
 
   function showPolicies(selectId) {
@@ -443,17 +463,29 @@ function homeView(initialPolicies) {
   }
   onOwnerChange = () => refreshPolicies();
 
-  async function loadLetterFile(file) {
+  async function loadLetterFile(file, append = false) {
     problem.hidden = true;
     fileNote.textContent = `Reading ${file.name}`;
+    addPage.disabled = true;
     try {
       const result = await request("/extract-letter", { method: "POST", raw: file });
-      letter.value = result.text;
+      const fromOcr = result.source === "photo" || result.source === "scanned_pdf";
+      if (append && fromOcr) {
+        const joined = `${letter.value.trimEnd()}\n\n${result.text}`;
+        letter.value = joined.slice(0, 20000);
+        setOcr(ocrPages + 1, true);
+        fileNote.textContent = `Added page ${ocrPages} from ${file.name}${joined.length > 20000 ? ", cut to the first 20,000 characters" : ""}.`;
+      } else {
+        letter.value = result.text;
+        setOcr(fromOcr ? result.pages_read_by_ocr : 0, result.source === "photo");
+        fileNote.textContent = `Loaded from ${file.name}${result.truncated ? ", cut to the first 20,000 characters" : ""}. Check the text before you continue.`;
+      }
       sync();
-      fileNote.textContent = `Loaded from ${file.name}${result.truncated ? ", cut to the first 20,000 characters" : ""}. Check the text before you continue.`;
     } catch (error) {
       fileNote.textContent = "";
       fail(error.message);
+    } finally {
+      addPage.disabled = false;
     }
   }
 
@@ -480,7 +512,10 @@ function homeView(initialPolicies) {
       if (file) handler(file);
     });
   }
-  pickFile(letterFile, loadLetterFile);
+  pickFile(letterFile, (file) => loadLetterFile(file));
+  pickFile(pageFile, (file) => loadLetterFile(file, true));
+  addPage.addEventListener("click", () => pageFile.click());
+  checked.addEventListener("change", sync);
   pickFile(policyFile, loadPolicyFile);
   letterButton.addEventListener("click", () => letterFile.click());
   policyButton.addEventListener("click", () => policyFile.click());
@@ -504,6 +539,7 @@ function homeView(initialPolicies) {
   sample.addEventListener("click", () => {
     letter.value = sampleLetter();
     fileNote.textContent = "";
+    setOcr(0, false);
     sync();
     letter.focus();
   });
@@ -519,7 +555,7 @@ function homeView(initialPolicies) {
         go.disabled = true;
         go.textContent = "Opening case";
         try {
-          const body = { letter_text: letter.value.trim(), question: question.value.trim() };
+          const body = { letter_text: letter.value.trim(), question: question.value.trim(), letter_from_ocr: ocrPages > 0 };
           if (picker.value) body.policy_id = picker.value;
           const made = await request("/cases", { method: "POST", body });
           remember(made.case_id, question.value.trim() || letter.value);
@@ -541,7 +577,9 @@ function homeView(initialPolicies) {
       h("div", { class: "fieldrow" }, h("label", { class: "field", for: "letter" }, "Rejection or settlement letter"), letterButton),
       letter,
       h("div", { class: "meta-row" }, fileNote, count),
+      ocrNotice,
       letterFile,
+      pageFile,
     ),
     h("div", { class: "block" },
       h("label", { class: "field", for: "policy" }, "Policy to check against"),

@@ -1,11 +1,10 @@
 services:
   - type: web
     name: insurithm-ai
-    runtime: python
+    runtime: docker  # Tesseract (OCR) is a system package; the Dockerfile installs it
+    dockerfilePath: ./Dockerfile
     plan: free
     region: singapore
-    buildCommand: pip install -e .
-    startCommand: uvicorn insurithm.api:app_from_env --factory --host 0.0.0.0 --port $PORT
     healthCheckPath: /health
     envVars:
       - key: GEMINI_API_KEY

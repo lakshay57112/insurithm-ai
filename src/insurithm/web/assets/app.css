@@ -95,6 +95,11 @@ select.text { padding: 13px 16px; appearance: auto; }
 select.text:focus { border-color: var(--fg); outline: none; box-shadow: 0 0 0 1px var(--fg); }
 .policy-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-top: 12px; }
 .btn.small-btn { font-size: 14px; padding: 10px 16px; }
+.ocr-check { margin-top: 12px; padding: 12px 16px; border: 1px solid var(--fg); border-radius: var(--radius); font-size: 14px; }
+.ocr-check p { margin: 0 0 8px; }
+.ocr-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+.check { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
+.check input { width: 18px; height: 18px; margin: 0; accent-color: var(--fg); }
 .ask { margin: 0 0 32px; padding: 16px 20px; background: var(--fill); border-radius: var(--radius); }
 .ask-label { display: block; font-size: 13px; line-height: 1.4; color: var(--muted); margin-bottom: 4px; }
 .ask p { margin: 0; }
