@@ -121,7 +121,7 @@ def _decode_text(data: bytes) -> str:
         return data.decode("cp1252", errors="replace")  # what Notepad on Windows often saves
 
 
-_OCR_TO_HTTP = {"ocr_missing": 503, "unsupported_format": 415, "too_many_pixels": 413}
+_OCR_TO_HTTP = {"ocr_missing": 503, "busy": 503, "unsupported_format": 415, "too_many_pixels": 413}
 
 
 def _ocr_http(problem: OcrProblem, page: int | None = None) -> HTTPException:

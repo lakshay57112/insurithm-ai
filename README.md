@@ -127,7 +127,7 @@ Retrieval alone (BM25 on the 30 answerable policy questions) has been measured: 
 
 Those three misses are exactly the kind that change an appeal, which is why OCR text has to be checked by a person. These photos were made by a computer, so real ones will do worse. The font alone made a big difference: Pillow's thin built-in font scored 6 of 15 on photos, against 12 for DejaVu Sans.
 
-On the Render free plan's limits (512 MB, 0.1 CPU, measured in a cgroup with the real API and both MCP servers running), one page took 9 to 13 seconds to read. The whole service peaked at 260 to 370 MB, against 180 MB idle. Those numbers cover a 12 MP JPEG, a 12 MP HEIC, a 24 MP HEIC and a one-page scanned PDF.
+On the Render free plan's limits (512 MB, 0.1 CPU, measured in a cgroup with the real API and both MCP servers running), one page took 9 to 13 seconds to read. The whole service peaked at 260 to 370 MB, against 180 MB idle. Those numbers cover a 12 MP JPEG, a 12 MP HEIC, a 24 MP HEIC and a one-page scanned PDF. Photos are read one at a time, so two big uploads at once can't add up past the limit. The second one waits, and after 90 seconds it is told to try again.
 
 ## Quick start
 

@@ -22,8 +22,10 @@ import io
 import json
 import os
 import shutil
+import signal
 import subprocess
 import sys
+import threading
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -38,6 +40,11 @@ PDF_DPI = 300
 MIN_CONFIDENCE = 55.0  # mean word confidence (0-100); readable pages score ~90, unreadable ones ~0
 MIN_CHARS = 20
 TIMEOUT_SECONDS = 30.0  # per image or per scanned page (spec C2)
+OCR_WAIT_SECONDS = 90.0  # how long a read waits for the one before it to finish
+# One read at a time for the whole server: a 24 MP photo already peaks at ~370 MB of the free plan's 512 MB,
+# so two at once could get the service killed. A thread lock, because reads run in worker threads.
+_OCR_SLOT = threading.BoundedSemaphore(1)
+BUSY = "The server is reading another photo right now. Try again in a minute."
 
 _HEIF_BRANDS = {b"heic", b"heix", b"hevc", b"hevx", b"heim", b"heis", b"mif1", b"msf1", b"heif"}
 _WINDOWS_DEFAULT = Path(r"C:\Program Files\Tesseract-OCR\tesseract.exe")
@@ -90,18 +97,40 @@ def _limits() -> list[str]:
     return [str(MAX_PIXELS_JPEG), str(REDUCE_ABOVE), str(MAX_PIXELS_OTHER), str(MIN_CONFIDENCE)]
 
 
+def _kill_tree(proc: subprocess.Popen) -> None:
+    """Stop the child and the Tesseract it started. Killing only the child would leave Tesseract running."""
+    if os.name == "nt":
+        subprocess.run(["taskkill", "/T", "/F", "/PID", str(proc.pid)], capture_output=True,
+                       creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    else:
+        try:
+            os.killpg(proc.pid, signal.SIGKILL)  # the child leads its own process group (start_new_session)
+        except (ProcessLookupError, PermissionError):
+            pass
+    proc.kill()
+
+
 def _run_child(args: list[str], data: bytes, timeout: float) -> bytes:
-    flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
-    env = _child_env()
-    env["OMP_THREAD_LIMIT"] = "1"  # one thread: the free plan has a tenth of a CPU, and it saves memory
+    if not _OCR_SLOT.acquire(timeout=OCR_WAIT_SECONDS):
+        raise OcrProblem("busy", BUSY)
     try:
-        done = subprocess.run(
+        flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+        env = _child_env()
+        env["OMP_THREAD_LIMIT"] = "1"  # one thread: the free plan has a tenth of a CPU, and it saves memory
+        proc = subprocess.Popen(
             [sys.executable, "-m", "insurithm.image_text", *args],
-            input=data, capture_output=True, timeout=timeout, env=env, creationflags=flags,
+            stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=env, creationflags=flags,
+            start_new_session=os.name != "nt",
         )
-    except subprocess.TimeoutExpired:
-        raise OcrProblem("too_slow", "This image took too long to read. Try a smaller or clearer photo.") from None
-    return done.stdout
+        try:
+            out, _ = proc.communicate(data, timeout=timeout)
+        except subprocess.TimeoutExpired:
+            _kill_tree(proc)
+            proc.communicate()
+            raise OcrProblem("too_slow", "This image took too long to read. Try a smaller or clearer photo.") from None
+        return out
+    finally:
+        _OCR_SLOT.release()
 
 
 async def _ocr(args: list[str], data: bytes, timeout: float) -> OcrResult:
