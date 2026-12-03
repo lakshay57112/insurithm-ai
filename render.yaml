@@ -1,10 +1,10 @@
 services:
   - type: web
-    name: insurithm-ai
+    name: insurithm-app
     runtime: docker  # Tesseract (OCR) is a system package; the Dockerfile installs it
     dockerfilePath: ./Dockerfile
     plan: free
-    region: singapore
+    region: oregon  # Gemini refuses calls from Render's Singapore servers ("User location is not supported")
     healthCheckPath: /health
     envVars:
       - key: GEMINI_API_KEY

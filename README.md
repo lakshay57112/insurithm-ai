@@ -238,7 +238,7 @@ Limits: letters up to 5 MB and 30 pages, policies up to 15 MB and 200 pages, 5 u
 
 ### Run with Docker
 
-Render uses the `Dockerfile` (`render.yaml` sets `runtime: docker`). Docker is needed because Tesseract is a system package.
+Render uses the `Dockerfile` (`render.yaml` sets `runtime: docker`). Docker is needed because Tesseract is a system package. The live service runs in Render's Oregon region at https://insurithm-app.onrender.com, because Gemini refuses calls from Render's Singapore servers with "User location is not supported for the API use". A Render service can't change region, so moving means making a new one.
 
 ```
 docker build -t insurithm .
