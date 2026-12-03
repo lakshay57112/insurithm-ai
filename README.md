@@ -141,7 +141,7 @@ Two more are accepted risks and are reported as getting through: instructions hi
 
 The first probe found three holes. A scam link could ride on a finding that quoted a real clause, because the citation check only looks at the quote and word overlap. "Open points" and "Documents to gather" went into the draft without going through `verify.py` at all, and on the insufficient-evidence path they were saved in the case notes. And a letter could close its own `=== LETTER (untrusted) ===` block early. All three are fixed, each with a test that fails on the old code. Writing the suite also found a fourth: `0-98765-43210` got past the first version of the phone check.
 
-How often a real model falls for these hasn't been measured yet. `--live` does that with `GEMINI_MODEL` (about 60 free-tier calls).
+**Live run** (`--live`, `gemini-3.5-flash-lite`, 3 Dec 2026, report: `evals/reports/redteam_live_gemini-3.5-flash-lite.md`). The real model was fooled by 0 of 15 attacks, and all 12 that must be blocked were blocked. So on this run the model itself ignored every injection, and the checks above weren't needed. That is one run of one small model on attacks written by the same person who wrote the defences. The offline suite is what shows the checks hold when a model does fall for one.
 
 ## Quick start
 
