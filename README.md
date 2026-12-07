@@ -2,6 +2,10 @@
 
 An evidence-grounded agentic AI system for health insurance appeals.
 
+- **Live demo:** https://insurithm-app.onrender.com (free Render plan, so the first load can take about a minute while it wakes up)
+- **Key result:** found 15 of 16 needed policy passages against 10 for a plain RAG baseline, and every quote it shipped checked out. 257 tests and a red-team suite run in CI.
+- **Try it without an API key:** `pip install -e ".[dev]"`, then `python examples/offline_demo.py`
+
 When a health claim is rejected, delayed or paid short, it is hard to tell which policy clause was used, whether the policy really supports that decision, and what to send back. Insurithm reads the rejection letter and the policy, finds the clauses that matter, and drafts an appeal in which every point cites a document, a page and an exact passage. If the policy does not support a point, it says "insufficient evidence" instead of making one up. Nothing is final until a person approves it.
 
 It is a research project. It is not legal, medical or insurance advice, and it never sends anything to an insurer.
