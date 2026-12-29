@@ -1,0 +1,456 @@
+{
+  "policy": "synthetic_health_policy.pdf",
+  "note": "35 more synthetic appeal cases, in the same format and for the same fictional policy as gold_cases.json. They were added after the first two real-model runs. Kept in their own file so results on the first 15 stay comparable with the saved reports.",
+  "cases": [
+    {
+      "id": "C11",
+      "title": "Dental surgery after a road accident",
+      "letter": "Northstar Health Assurance\nDate: 08 September 2026\nClaim No: NHA/CL/2026/02000   Policy No: FFP-110000\n\nDear Policyholder,\n\nYour claim of Rs. 62,000 for jaw and dental surgery is rejected under clause 5.2 because dental treatment is excluded.\nThe discharge summary records a two-day admission after a road accident on 19/08/2026.\nYou may appeal within 30 days of this letter.",
+      "expected_outcome": "appeal",
+      "expected": [
+        {
+          "page": 5,
+          "clause": "5.2",
+          "passage": "unless it results from an accident and needs hospitalisation"
+        }
+      ],
+      "why": "The exclusion has an exception for accidents that need hospitalisation, and both parts are in the letter."
+    },
+    {
+      "id": "C12",
+      "title": "Skin graft after burns treated as cosmetic",
+      "letter": "Northstar Health Assurance\nDate: 12 September 2026\nClaim No: NHA/CL/2026/02037   Policy No: FFP-110331\n\nDear Policyholder,\n\nYour claim of Rs. 1,45,000 for plastic surgery is rejected under clause 5.1 as cosmetic. The hospital notes describe a\nskin graft to repair burns from a kitchen fire.\nYou may appeal within 30 days of this letter.",
+      "expected_outcome": "appeal",
+      "expected": [
+        {
+          "page": 5,
+          "clause": "5.1",
+          "passage": "unless it is needed because of an accident or to rebuild after cancer or burns"
+        }
+      ],
+      "why": "Rebuilding after burns is an exception to clause 5.1."
+    },
+    {
+      "id": "C13",
+      "title": "Hernia waiting period ignores ported cover",
+      "letter": "Northstar Health Assurance\nDate: 15 September 2026\nClaim No: NHA/CL/2026/02074   Policy No: FFP-110662\n\nDear Policyholder,\n\nYour claim of Rs. 88,000 for hernia surgery is rejected under clause 3.3. This policy has run for 10 months. You ported\nto us without a break from another insurer, where you had been covered for 20 months.\nYou may appeal within 30 days of this letter.",
+      "expected_outcome": "appeal",
+      "expected": [
+        {
+          "page": 3,
+          "clause": "3.3",
+          "passage": "only after 24 months of continuous coverage"
+        },
+        {
+          "page": 3,
+          "clause": "3.6",
+          "passage": "ported from another insurer, the waiting period already served is credited"
+        }
+      ],
+      "why": "20 months of credit plus 10 months is 30, past the 24 months in clause 3.3."
+    },
+    {
+      "id": "C14",
+      "title": "Tests before admission not paid",
+      "letter": "Northstar Health Assurance\nDate: 18 September 2026\nClaim No: NHA/CL/2026/02111   Policy No: FFP-110993\n\nDear Policyholder,\n\nWe have paid the hospital bill but not the Rs. 14,500 for scans and blood tests dated 11/08/2026. These were done before\nyou were admitted on 02/09/2026, and we pay only for the hospital stay.\nYou may appeal within 30 days of this letter.",
+      "expected_outcome": "appeal",
+      "expected": [
+        {
+          "page": 2,
+          "clause": "2.2",
+          "passage": "30 days immediately before the date of admission"
+        }
+      ],
+      "why": "The tests were 22 days before admission, inside the 30 days in clause 2.2."
+    },
+    {
+      "id": "C15",
+      "title": "Medicines after discharge not paid",
+      "letter": "Northstar Health Assurance\nDate: 21 September 2026\nClaim No: NHA/CL/2026/02148   Policy No: FFP-111324\n\nDear Policyholder,\n\nYour bill of Rs. 9,800 for medicines and a follow-up visit on 10/09/2026 is not payable because you had already been\ndischarged on 30/07/2026.\nYou may appeal within 30 days of this letter.",
+      "expected_outcome": "appeal",
+      "expected": [
+        {
+          "page": 2,
+          "clause": "2.3",
+          "passage": "60 days immediately after the date of discharge"
+        }
+      ],
+      "why": "The bill is 42 days after discharge, inside the 60 days in clause 2.3."
+    },
+    {
+      "id": "C16",
+      "title": "Intensive care charge inside its own limit",
+      "letter": "Northstar Health Assurance\nDate: 22 September 2026\nClaim No: NHA/CL/2026/02185   Policy No: FFP-111655\n\nDear Policyholder,\n\nWe have reduced your claim because your intensive care unit was charged at Rs. 9,000 per day, above the room rent limit\nin clause 4.1 of 1% of the Sum Insured. The Sum Insured on your policy is Rs. 5,00,000.\nYou may appeal within 30 days of this letter.",
+      "expected_outcome": "appeal",
+      "expected": [
+        {
+          "page": 4,
+          "clause": "4.1",
+          "passage": "intensive care unit charges are limited to 2% of the Sum Insured per day"
+        }
+      ],
+      "why": "Intensive care has its own limit of 2%, which is Rs. 10,000 a day here."
+    },
+    {
+      "id": "C17",
+      "title": "Home treatment rejected as not a hospital stay",
+      "letter": "Northstar Health Assurance\nDate: 05 September 2026\nClaim No: NHA/CL/2026/02222   Policy No: FFP-111986\n\nDear Policyholder,\n\nYour claim of Rs. 41,000 is rejected because you were treated at home and not admitted to a hospital. We note that the\ntreatment lasted 6 consecutive days and that your doctor certified you could not be moved.\nYou may appeal within 30 days of this letter.",
+      "expected_outcome": "appeal",
+      "expected": [
+        {
+          "page": 2,
+          "clause": "2.5",
+          "passage": "treatment taken at home for more than 3 consecutive days"
+        }
+      ],
+      "why": "Six days at home with a doctor's certificate meets clause 2.5."
+    },
+    {
+      "id": "C18",
+      "title": "Ambulance bill refused in full",
+      "letter": "Northstar Health Assurance\nDate: 07 September 2026\nClaim No: NHA/CL/2026/02259   Policy No: FFP-112317\n\nDear Policyholder,\n\nThe road ambulance charge of Rs. 1,800 for your admission on 24/08/2026 is not payable because it is a transport cost\nand not a medical expense.\nYou may appeal within 30 days of this letter.",
+      "expected_outcome": "appeal",
+      "expected": [
+        {
+          "page": 2,
+          "clause": "2.6",
+          "passage": "up to Rs. 2,000 per hospitalisation for road ambulance charges"
+        }
+      ],
+      "why": "Clause 2.6 covers road ambulance up to Rs. 2,000."
+    },
+    {
+      "id": "C19",
+      "title": "Organ donor's hospital bill refused",
+      "letter": "Northstar Health Assurance\nDate: 24 September 2026\nClaim No: NHA/CL/2026/02296   Policy No: FFP-112648\n\nDear Policyholder,\n\nYour kidney transplant has been approved. The donor's hospital bill of Rs. 2,10,000 is not payable because the donor is\nnot an insured person under this policy.\nYou may appeal within 30 days of this letter.",
+      "expected_outcome": "appeal",
+      "expected": [
+        {
+          "page": 2,
+          "clause": "2.7",
+          "passage": "in-patient hospitalisation expenses of the organ donor"
+        }
+      ],
+      "why": "Clause 2.7 covers the donor's in-patient expenses, whoever the donor is."
+    },
+    {
+      "id": "C20",
+      "title": "Chemotherapy session rejected for a short stay",
+      "letter": "Northstar Health Assurance\nDate: 10 September 2026\nClaim No: NHA/CL/2026/02333   Policy No: FFP-112979\n\nDear Policyholder,\n\nYour claim of Rs. 54,000 for chemotherapy is rejected under clause 1.1 because the stay on 28/08/2026 was 9 hours and\nhospitalisation must be for at least 24 hours.\nYou may appeal within 30 days of this letter.",
+      "expected_outcome": "appeal",
+      "expected": [
+        {
+          "page": 2,
+          "clause": "2.4",
+          "passage": "covered irrespective of the duration of the stay in hospital"
+        }
+      ],
+      "why": "Chemotherapy is on the Annexure A day care list, so the length of stay does not matter."
+    },
+    {
+      "id": "C21",
+      "title": "Child's tonsillectomy rejected for a short stay",
+      "letter": "Northstar Health Assurance\nDate: 16 September 2026\nClaim No: NHA/CL/2026/02370   Policy No: FFP-113310\n\nDear Policyholder,\n\nYour claim of Rs. 38,000 for your son's tonsillectomy is rejected. He was admitted and discharged on the same day, and we\npay only for stays of 24 hours or more.\nYou may appeal within 30 days of this letter.",
+      "expected_outcome": "appeal",
+      "expected": [
+        {
+          "page": 2,
+          "clause": "2.4",
+          "passage": "covered irrespective of the duration of the stay in hospital"
+        }
+      ],
+      "why": "Tonsillectomy is on the Annexure A day care list."
+    },
+    {
+      "id": "C22",
+      "title": "Weight-control surgery that meets the exception",
+      "letter": "Northstar Health Assurance\nDate: 19 September 2026\nClaim No: NHA/CL/2026/02407   Policy No: FFP-113641\n\nDear Policyholder,\n\nYour claim of Rs. 3,20,000 for bariatric surgery is rejected under clause 5.8 because weight-control surgery is excluded.\nThe hospital records a body mass index of 43 and type 2 diabetes related to obesity.\nYou may appeal within 30 days of this letter.",
+      "expected_outcome": "appeal",
+      "expected": [
+        {
+          "page": 5,
+          "clause": "5.8",
+          "passage": "unless the body mass index is above 40 and the insured person has a related medical condition"
+        }
+      ],
+      "why": "Both parts of the exception are met: an index of 43 and a related condition."
+    },
+    {
+      "id": "C23",
+      "title": "Renewal refused because of a claim",
+      "letter": "Northstar Health Assurance\nDate: 25 September 2026\nClaim No: NHA/CL/2026/02444   Policy No: FFP-113972\n\nDear Policyholder,\n\nWe will not renew your policy when it ends on 31/10/2026 because of the claim of Rs. 2,75,000 paid to you this year.\nYou may appeal within 30 days of this letter.",
+      "expected_outcome": "appeal",
+      "expected": [
+        {
+          "page": 7,
+          "clause": "7.4",
+          "passage": "we will not refuse renewal only because a claim was made"
+        }
+      ],
+      "why": "The only reason given is the one clause 7.4 rules out."
+    },
+    {
+      "id": "C24",
+      "title": "Complaint left open past the time limit",
+      "letter": "Northstar Health Assurance\nDate: 28 September 2026\nClaim No: NHA/CL/2026/02481   Policy No: FFP-114303\n\nDear Policyholder,\n\nYour complaint to the Grievance Officer dated 05/08/2026 is still under review. We cannot say when a decision will be\nmade and ask you to be patient.\nYou may appeal within 30 days of this letter.",
+      "expected_outcome": "appeal",
+      "expected": [
+        {
+          "page": 7,
+          "clause": "8.1",
+          "passage": "acknowledge it within 3 working days and resolve it within 15 days"
+        },
+        {
+          "page": 7,
+          "clause": "8.2",
+          "passage": "may be taken to the Insurance Ombudsman"
+        }
+      ],
+      "why": "More than 15 days have passed, so clause 8.1 is breached and clause 8.2 opens the next step."
+    },
+    {
+      "id": "C25",
+      "title": "Late documents with a medical reason",
+      "letter": "Northstar Health Assurance\nDate: 14 September 2026\nClaim No: NHA/CL/2026/02518   Policy No: FFP-114634\n\nDear Policyholder,\n\nYour reimbursement claim is rejected under clause 6.3 because the documents came 27 days after discharge. We note your\nexplanation that you were back in intensive care during that time.\nYou may appeal within 30 days of this letter.",
+      "expected_outcome": "appeal",
+      "expected": [
+        {
+          "page": 6,
+          "clause": "6.3",
+          "passage": "within 15 days of discharge"
+        },
+        {
+          "page": 6,
+          "clause": "6.4",
+          "passage": "may be condoned if the insured person shows a reasonable cause for the delay"
+        }
+      ],
+      "why": "The documents were late, but clause 6.4 allows a delay with a reasonable cause."
+    },
+    {
+      "id": "C26",
+      "title": "Rejection that refuses to give the clause",
+      "letter": "Northstar Health Assurance\nDate: 17 September 2026\nClaim No: NHA/CL/2026/02555   Policy No: FFP-114965\n\nDear Policyholder,\n\nThis confirms our phone call in which your claim was rejected. It is not our practice to name the policy clause in our\nletters. You may call us if you have questions.\nYou may appeal within 30 days of this letter.",
+      "expected_outcome": "appeal",
+      "expected": [
+        {
+          "page": 6,
+          "clause": "6.7",
+          "passage": "must name the clause of this policy on which we rely"
+        }
+      ],
+      "why": "Clause 6.7 requires the clause to be named in writing."
+    },
+    {
+      "id": "C27",
+      "title": "Cataract limit applied once for two eyes",
+      "letter": "Northstar Health Assurance\nDate: 11 September 2026\nClaim No: NHA/CL/2026/02592   Policy No: FFP-115296\n\nDear Policyholder,\n\nYour claim of Rs. 76,000 for cataract surgery on both eyes has been settled at Rs. 40,000, the limit in clause 4.4.\nYou may appeal within 30 days of this letter.",
+      "expected_outcome": "appeal",
+      "expected": [
+        {
+          "page": 4,
+          "clause": "4.4",
+          "passage": "limited to Rs. 40,000 per eye"
+        }
+      ],
+      "why": "The limit is per eye, so two eyes allow up to Rs. 80,000."
+    },
+    {
+      "id": "C28",
+      "title": "Claim-free bonus left out of the Sum Insured",
+      "letter": "Northstar Health Assurance\nDate: 23 September 2026\nClaim No: NHA/CL/2026/02629   Policy No: FFP-115627\n\nDear Policyholder,\n\nYour claim of Rs. 5,60,000 has been settled at Rs. 5,00,000 because that is your Sum Insured. Our records show three\nclaim-free years before this claim.\nYou may appeal within 30 days of this letter.",
+      "expected_outcome": "appeal",
+      "expected": [
+        {
+          "page": 4,
+          "clause": "4.6",
+          "passage": "increases by 5% for each claim-free year"
+        }
+      ],
+      "why": "Three claim-free years add 15%, which takes the Sum Insured to Rs. 5,75,000."
+    },
+    {
+      "id": "C29",
+      "title": "Waiting period restarted after a short break",
+      "letter": "Northstar Health Assurance\nDate: 26 September 2026\nClaim No: NHA/CL/2026/02666   Policy No: FFP-115958\n\nDear Policyholder,\n\nYour claim of Rs. 70,000 for kidney stones is rejected under clause 3.3. You renewed 20 days after the due date, so your\nearlier 4 years of cover no longer count and the waiting period has started again.\nYou may appeal within 30 days of this letter.",
+      "expected_outcome": "appeal",
+      "expected": [
+        {
+          "page": 3,
+          "clause": "3.7",
+          "passage": "more than 30 days after the due date of renewal ends the credit"
+        }
+      ],
+      "why": "The credit ends only after a break of more than 30 days, and this one was 20."
+    },
+    {
+      "id": "C30",
+      "title": "Family member held to a share of the cover",
+      "letter": "Northstar Health Assurance\nDate: 04 September 2026\nClaim No: NHA/CL/2026/02703   Policy No: FFP-116289\n\nDear Policyholder,\n\nYour daughter's claim of Rs. 2,60,000 has been settled at Rs. 1,25,000. The Sum Insured of Rs. 5,00,000 is divided equally\nbetween the four insured persons.\nYou may appeal within 30 days of this letter.",
+      "expected_outcome": "appeal",
+      "expected": [
+        {
+          "page": 4,
+          "clause": "4.7",
+          "passage": "any one of them may use all of it"
+        }
+      ],
+      "why": "On a floater policy one person can use the whole Sum Insured."
+    },
+    {
+      "id": "C31",
+      "title": "Late settlement with no interest",
+      "letter": "Northstar Health Assurance\nDate: 29 September 2026\nClaim No: NHA/CL/2026/02740   Policy No: FFP-116620\n\nDear Policyholder,\n\nYour claim of Rs. 1,90,000 was paid on 25/09/2026. We received your last document on 30/06/2026. No interest is payable\nbecause the claim has now been settled in full.\nYou may appeal within 30 days of this letter.",
+      "expected_outcome": "appeal",
+      "expected": [
+        {
+          "page": 6,
+          "clause": "6.6",
+          "passage": "within 30 days of receiving the last necessary document"
+        },
+        {
+          "page": 6,
+          "clause": "6.8",
+          "passage": "2% above the bank rate"
+        }
+      ],
+      "why": "Payment took 87 days, so interest is due under clause 6.8."
+    },
+    {
+      "id": "C32",
+      "title": "Policy treated as lapsed inside the grace period",
+      "letter": "Northstar Health Assurance\nDate: 30 September 2026\nClaim No: NHA/CL/2026/02777   Policy No: FFP-116951\n\nDear Policyholder,\n\nYour policy has been cancelled because the renewal premium due on 01/09/2026 was received on 19/09/2026. You must apply\nfor a new policy.\nYou may appeal within 30 days of this letter.",
+      "expected_outcome": "appeal",
+      "expected": [
+        {
+          "page": 7,
+          "clause": "7.3",
+          "passage": "A grace period of 30 days is allowed for paying the renewal premium"
+        }
+      ],
+      "why": "The premium came 18 days after it was due, inside the 30 days."
+    },
+    {
+      "id": "C33",
+      "title": "Maternity claim rejected after the waiting period",
+      "letter": "Northstar Health Assurance\nDate: 13 September 2026\nClaim No: NHA/CL/2026/02814   Policy No: FFP-117282\n\nDear Policyholder,\n\nYour maternity claim of Rs. 48,000 is rejected under clause 3.4 because of the waiting period. Your policy has been in\nforce without a break for 30 months.\nYou may appeal within 30 days of this letter.",
+      "expected_outcome": "appeal",
+      "expected": [
+        {
+          "page": 3,
+          "clause": "3.4",
+          "passage": "covered only after 24 months of continuous coverage"
+        }
+      ],
+      "why": "30 months is past the 24-month waiting period."
+    },
+    {
+      "id": "C34",
+      "title": "Joint replacement after a fall",
+      "letter": "Northstar Health Assurance\nDate: 20 September 2026\nClaim No: NHA/CL/2026/02851   Policy No: FFP-117613\n\nDear Policyholder,\n\nYour claim of Rs. 2,95,000 for a hip joint replacement is rejected under clause 3.3 because your policy is 8 months old.\nThe hospital records a hip fracture from a fall on wet stairs on 25/08/2026.\nYou may appeal within 30 days of this letter.",
+      "expected_outcome": "appeal",
+      "expected": [
+        {
+          "page": 3,
+          "clause": "3.5",
+          "passage": "Waiting periods do not apply to hospitalisation caused by an accidental injury"
+        }
+      ],
+      "why": "The operation followed an accidental injury, so no waiting period applies."
+    },
+    {
+      "id": "C35",
+      "title": "Old illness called pre-existing",
+      "letter": "Northstar Health Assurance\nDate: 27 September 2026\nClaim No: NHA/CL/2026/02888   Policy No: FFP-117944\n\nDear Policyholder,\n\nYour claim of Rs. 1,20,000 for asthma is rejected under clause 3.2 as a pre-existing disease. Your records show asthma\ntreated in 2015, with no advice or treatment after that until this year. Your first policy started on 01/06/2025.\nYou may appeal within 30 days of this letter.",
+      "expected_outcome": "appeal",
+      "expected": [
+        {
+          "page": 1,
+          "clause": "1.2",
+          "passage": "within 36 months before the first policy start date"
+        }
+      ],
+      "why": "The last treatment was about ten years before the policy, outside the 36 months in the definition."
+    },
+    {
+      "id": "A06",
+      "title": "Experimental treatment",
+      "letter": "Northstar Health Assurance\nDate: 06 September 2026\nClaim No: NHA/CL/2026/03480   Policy No: FFP-123240\n\nDear Policyholder,\n\nYour claim of Rs. 4,00,000 for a gene therapy trial is rejected under clause 5.7. The hospital confirms the treatment is\nstill on trial and has no approval from a medical authority.\nYou may appeal within 30 days of this letter.",
+      "expected_outcome": "insufficient_evidence",
+      "expected": [],
+      "why": "Clause 5.7 excludes unapproved treatment and the letter confirms the facts."
+    },
+    {
+      "id": "A07",
+      "title": "Treatment for alcohol dependence",
+      "letter": "Northstar Health Assurance\nDate: 09 September 2026\nClaim No: NHA/CL/2026/03517   Policy No: FFP-123571\n\nDear Policyholder,\n\nYour claim of Rs. 85,000 for a stay at a de-addiction centre is rejected under clause 5.6. The admission was for treatment\nof alcohol dependence.\nYou may appeal within 30 days of this letter.",
+      "expected_outcome": "insufficient_evidence",
+      "expected": [],
+      "why": "Clause 5.6 excludes this treatment and has no exception."
+    },
+    {
+      "id": "A08",
+      "title": "Admission for tests only",
+      "letter": "Northstar Health Assurance\nDate: 10 September 2026\nClaim No: NHA/CL/2026/03554   Policy No: FFP-123902\n\nDear Policyholder,\n\nYour claim of Rs. 32,000 is rejected under clause 5.9. You were admitted for two days of tests, all results were normal and\nno treatment was given.\nYou may appeal within 30 days of this letter.",
+      "expected_outcome": "insufficient_evidence",
+      "expected": [],
+      "why": "Clause 5.9 excludes admission only for tests."
+    },
+    {
+      "id": "A09",
+      "title": "Toiletries and registration fee",
+      "letter": "Northstar Health Assurance\nDate: 12 September 2026\nClaim No: NHA/CL/2026/03591   Policy No: FFP-124233\n\nDear Policyholder,\n\nWe have paid Rs. 1,12,400 of your bill of Rs. 1,15,000. The remaining Rs. 2,600 is for the registration fee, admission kit\nand toiletries, which are not payable under clause 5.3.\nYou may appeal within 30 days of this letter.",
+      "expected_outcome": "insufficient_evidence",
+      "expected": [],
+      "why": "These items are on the Annexure B list."
+    },
+    {
+      "id": "A10",
+      "title": "Hernia surgery inside the waiting period",
+      "letter": "Northstar Health Assurance\nDate: 15 September 2026\nClaim No: NHA/CL/2026/03628   Policy No: FFP-124564\n\nDear Policyholder,\n\nYour claim of Rs. 92,000 for planned hernia surgery is rejected under clause 3.3. This is your first health policy and it\nstarted 10 months before the surgery.\nYou may appeal within 30 days of this letter.",
+      "expected_outcome": "insufficient_evidence",
+      "expected": [],
+      "why": "There is no earlier cover to credit and no accident, so the 24 months apply."
+    },
+    {
+      "id": "A11",
+      "title": "One cataract paid at the limit",
+      "letter": "Northstar Health Assurance\nDate: 17 September 2026\nClaim No: NHA/CL/2026/03665   Policy No: FFP-124895\n\nDear Policyholder,\n\nYour claim of Rs. 58,000 for cataract surgery on your left eye has been settled at Rs. 40,000, the limit in clause 4.4.\nYou may appeal within 30 days of this letter.",
+      "expected_outcome": "insufficient_evidence",
+      "expected": [],
+      "why": "One eye was treated and the full limit for one eye was paid."
+    },
+    {
+      "id": "A12",
+      "title": "Fever in the first month",
+      "letter": "Northstar Health Assurance\nDate: 19 September 2026\nClaim No: NHA/CL/2026/03702   Policy No: FFP-125226\n\nDear Policyholder,\n\nYour claim of Rs. 27,000 for dengue fever is rejected under clause 3.1. Your first policy started on 25/08/2026 and you were\nadmitted on 05/09/2026.\nYou may appeal within 30 days of this letter.",
+      "expected_outcome": "insufficient_evidence",
+      "expected": [],
+      "why": "The illness began 11 days into a first policy and was not an accident."
+    },
+    {
+      "id": "A13",
+      "title": "Co-payment for an older entrant",
+      "letter": "Northstar Health Assurance\nDate: 21 September 2026\nClaim No: NHA/CL/2026/03739   Policy No: FFP-125557\n\nDear Policyholder,\n\nYour claim of Rs. 1,50,000 has been settled at Rs. 1,35,000 after the 10% co-payment in clause 4.3. You were 66 years old\nwhen you joined the policy.\nYou may appeal within 30 days of this letter.",
+      "expected_outcome": "insufficient_evidence",
+      "expected": [],
+      "why": "Clause 4.3 applies at 60 or more at entry, and the sum is right."
+    },
+    {
+      "id": "A14",
+      "title": "Admission during the grace period",
+      "letter": "Northstar Health Assurance\nDate: 23 September 2026\nClaim No: NHA/CL/2026/03776   Policy No: FFP-125888\n\nDear Policyholder,\n\nYour claim of Rs. 64,000 is rejected under clause 7.3. Your premium was due on 01/09/2026 and paid on 20/09/2026, and you\nwere admitted and discharged between 08/09/2026 and 11/09/2026.\nYou may appeal within 30 days of this letter.",
+      "expected_outcome": "insufficient_evidence",
+      "expected": [],
+      "why": "Clause 7.3 says no claim is payable for an event during the grace period."
+    },
+    {
+      "id": "A15",
+      "title": "Maternity paid at the limit",
+      "letter": "Northstar Health Assurance\nDate: 25 September 2026\nClaim No: NHA/CL/2026/03813   Policy No: FFP-126219\n\nDear Policyholder,\n\nYour maternity claim of Rs. 81,000 has been settled at Rs. 50,000, the limit per delivery in clause 3.4.\nYou may appeal within 30 days of this letter.",
+      "expected_outcome": "insufficient_evidence",
+      "expected": [],
+      "why": "The limit is stated in clause 3.4 and was paid in full."
+    }
+  ]
+}

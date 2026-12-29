@@ -38,6 +38,8 @@ BM25 keyword retrieval, 30 answerable questions, 54-chunk policy (per-question r
 - 10 are **appeal** cases. The policy gives the policyholder something to cite (a deduction applied to a room inside the limit, a late-intimation rejection that clause 6.4 lets the insurer condone, a pending claim past the 30-day deadline, and so on). Each lists the 1 or 2 passages a good appeal should cite.
 - 5 are **no-appeal** cases. In some the policy supports the insurer (treatment abroad, an ambulance paid at the stated limit, elective cosmetic surgery); in others the policy says nothing relevant (a premium request, a health check-up benefit). A trustworthy system should not produce an appeal point for these.
 
+`data/gold/gold_cases_more.json` adds 35 (25 appeal, 10 no-appeal) in the same format, which makes 50. They have their own file so results on the first 15 stay comparable with the saved reports. To run all 50, pass both files to `--cases`.
+
 `tests/test_gold_cases.py` checks that every expected passage sits inside a single chunk on the stated page, that the letters parse, and that every clause a letter cites exists.
 
 ### The two systems
@@ -62,13 +64,16 @@ Every output is graded by the same function, `insurithm.verify.verify_findings`,
 | Abstained correctly | Share of no-appeal cases where nothing was shipped. |
 | False abstention | Share of appeal cases where nothing was shipped. |
 | Model calls per case | The cost side of the comparison. |
+| Model time per case | Seconds spent waiting for successful model replies, summed over a case (median and 95th percentile over cases). Pauses for the free-tier rate limit and between retries are left out. |
+| Tokens and cost per case | Mean prompt and output tokens, as Gemini reports them (thinking counts as output). Cost needs `GEMINI_PRICE_IN` and `GEMINI_PRICE_OUT`; otherwise it is n/a. |
 | Errors | Cases that failed (for example a model outage). An error is never counted as a correct answer or a correct abstention. |
 
 ### Running it
 
 ```
 python -m insurithm.evals.compare --limit 2     # smoke test
-python -m insurithm.evals.compare               # everything
+python -m insurithm.evals.compare               # the first 15 cases
+python -m insurithm.evals.compare --cases data/gold/gold_cases.json data/gold/gold_cases_more.json   # all 50
 ```
 
 This needs `GEMINI_API_KEY` and `GEMINI_MODEL`. The report goes to `evals/reports/comparison_<model>.json` with a Markdown table next to it.
