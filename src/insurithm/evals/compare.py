@@ -37,6 +37,7 @@ from typing import Any
 
 from ..agent.baseline import run_baseline
 from ..agent.llm import LLM, CountingLLM, GeminiLLM, LLMError, LLMQuotaError, ThrottledLLM
+from ..agent.usage import UsageLog, cost_usd, percentile
 from ..agent.tools import Tools, ToolError
 from ..agent.workflow import open_runner
 from ..console import ensure_utf8_output
@@ -66,6 +67,7 @@ class CaseRun:
     shipped: list[dict[str, Any]] = field(default_factory=list)  # what the user would have received
     pool: dict[str, dict[str, Any]] = field(default_factory=dict)
     model_calls: int = 0
+    usage: dict[str, float] | None = None  # model time and tokens; None for results saved before this was measured
     error: str | None = None
 
     @classmethod
@@ -264,7 +266,26 @@ def score(cases: list[dict[str, Any]], runs: list[CaseRun]) -> dict[str, Any]:
         "abstention_correct": _rate(correct_abstain, len(abstain)),
         "false_abstention_rate": _rate(false_abstain, len(appeal)),
         "mean_model_calls": round(sum(r.model_calls for r in runs) / len(runs), 2) if runs else None,
+        **usage_summary(runs),
         "per_case": per_case,
+    }
+
+
+def usage_summary(runs: list[CaseRun]) -> dict[str, float | None]:
+    measured = [r.usage for r in runs if r.usage and not r.error]
+    if len(measured) < len([r for r in runs if not r.error]) or not measured:
+        # Some results were saved before usage was measured. A figure over only part of the set would mislead.
+        return dict.fromkeys(("model_seconds_p50", "model_seconds_p95", "mean_prompt_tokens", "mean_output_tokens", "mean_cost_usd"))
+    seconds = [u["seconds"] for u in measured]
+    prompt = sum(u["prompt_tokens"] for u in measured) / len(measured)
+    output = sum(u["output_tokens"] for u in measured) / len(measured)
+    cost = cost_usd(prompt, output)
+    return {
+        "model_seconds_p50": percentile(seconds, 50),
+        "model_seconds_p95": percentile(seconds, 95),
+        "mean_prompt_tokens": round(prompt),
+        "mean_output_tokens": round(output),
+        "mean_cost_usd": round(cost, 6) if cost is not None else None,
     }
 
 
@@ -276,7 +297,7 @@ def _checked(findings: Any, pool: dict[str, dict[str, Any]], min_overlap: float)
 
 async def run_baseline_system(
     cases: list[dict[str, Any]], llm: LLM, chunks: list[Chunk], *, k: int = 5, min_overlap: float = DEFAULT_MIN_OVERLAP,
-    progress: Progress | None = None,
+    progress: Progress | None = None, usage: UsageLog | None = None,
 ) -> list[CaseRun]:
     retriever = BM25Retriever(chunks)
     done = progress.done("baseline") if progress else {}
@@ -286,6 +307,7 @@ async def run_baseline_system(
             runs.append(reverify(done[c["id"]], min_overlap))
             continue
         counting = CountingLLM(llm)
+        mark = usage.mark() if usage else 0
         run = CaseRun(c["id"], "baseline")
         try:
             out = await run_baseline(f"eval-{c['id'].lower()}", c["letter"], retriever, counting, k=k)
@@ -297,6 +319,7 @@ async def run_baseline_system(
         except LLMError as err:
             run.error = str(err)
         run.model_calls = counting.count
+        run.usage = usage.since(mark) if usage else None
         if progress and not run.error:
             progress.add(run)
         runs.append(run)
@@ -305,7 +328,7 @@ async def run_baseline_system(
 
 async def run_agent_system(
     cases: list[dict[str, Any]], llm: LLM, work_dir: Path, *, max_steps: int = 4, min_overlap: float = DEFAULT_MIN_OVERLAP,
-    progress: Progress | None = None,
+    progress: Progress | None = None, usage: UsageLog | None = None,
 ) -> list[CaseRun]:
     work_dir.mkdir(parents=True, exist_ok=True)
     done = progress.done("agent") if progress else {}
@@ -316,6 +339,7 @@ async def run_agent_system(
                 runs.append(reverify(done[c["id"]], min_overlap))
                 continue
             counting = CountingLLM(llm)
+            mark = usage.mark() if usage else 0
             case_id = f"eval-{c['id'].lower()}"
             run = CaseRun(c["id"], "agent")
             await tools.tracker.call("create_case", owner_id="eval", policy_id=POLICY_ID, letter_text=c["letter"], case_id=case_id)
@@ -332,6 +356,7 @@ async def run_agent_system(
                 except (LLMError, ToolError) as err:
                     run.error = str(err)
             run.model_calls = counting.count
+            run.usage = usage.since(mark) if usage else None
             if progress and not run.error:
                 progress.add(run)
             runs.append(run)
@@ -349,6 +374,11 @@ METRIC_ROWS = [
     ("Abstained correctly, no-appeal cases", "abstention_correct"),
     ("False abstention, appeal cases", "false_abstention_rate"),
     ("Model calls per case", "mean_model_calls"),
+    ("Model time per case, median (seconds)", "model_seconds_p50"),
+    ("Model time per case, 95th percentile (seconds)", "model_seconds_p95"),
+    ("Prompt tokens per case", "mean_prompt_tokens"),
+    ("Output tokens per case", "mean_output_tokens"),
+    ("Cost per case (USD)", "mean_cost_usd"),
     ("Cases that failed with an error", "errors"),
 ]
 
@@ -367,8 +397,8 @@ def render_markdown(report: dict[str, Any]) -> str:
     for title, key in METRIC_ROWS:
         cells = []
         for s in systems:
-            v = report["systems"][s][key]
-            cells.append("n/a" if v is None else (f"{v:.3f}" if isinstance(v, float) else str(v)))
+            v = report["systems"][s].get(key)
+            cells.append("n/a" if v is None else (f"{v:.6f}" if key == "mean_cost_usd" else f"{v:.3f}" if isinstance(v, float) else str(v)))
         lines.append(f"| {title} | " + " | ".join(cells) + " |")
     if any(report["systems"][s]["errors"] for s in systems):
         lines += ["", "> **Incomplete run.** Cases that errored are counted as failures here, so these numbers understate the "
@@ -389,15 +419,16 @@ CAVEAT = (
 async def compare(
     llm: LLM, model_name: str, systems: tuple[str, ...] = ("agent", "baseline"), cases: list[dict[str, Any]] | None = None,
     max_steps: int = 4, min_overlap: float = DEFAULT_MIN_OVERLAP, progress: Progress | None = None,
+    usage: UsageLog | None = None,
 ) -> dict[str, Any]:
     cases = cases if cases is not None else load_cases()
     chunks = ingest_pdf(DEFAULT_POLICY_PDF)
     out: dict[str, Any] = {}
     with tempfile.TemporaryDirectory() as tmp:
         if "baseline" in systems:
-            out["baseline"] = score(cases, await run_baseline_system(cases, llm, chunks, min_overlap=min_overlap, progress=progress))
+            out["baseline"] = score(cases, await run_baseline_system(cases, llm, chunks, min_overlap=min_overlap, progress=progress, usage=usage))
         if "agent" in systems:
-            out["agent"] = score(cases, await run_agent_system(cases, llm, Path(tmp), max_steps=max_steps, min_overlap=min_overlap, progress=progress))
+            out["agent"] = score(cases, await run_agent_system(cases, llm, Path(tmp), max_steps=max_steps, min_overlap=min_overlap, progress=progress, usage=usage))
     ordered = {s: out[s] for s in systems if s in out}
     return {
         "model": model_name,
@@ -460,7 +491,7 @@ def main() -> None:
     ensure_utf8_output()
     parser = argparse.ArgumentParser(description="Compare the agent with the non-agentic baseline using a real Gemini model.")
     parser.add_argument("--systems", nargs="+", default=["agent", "baseline"], choices=["agent", "baseline"])
-    parser.add_argument("--cases", default=str(DEFAULT_CASES_FILE))
+    parser.add_argument("--cases", nargs="+", default=[str(DEFAULT_CASES_FILE)], help="one or more case files, run as one set")
     parser.add_argument("--limit", type=int, default=None, help="only the first N cases (a cheap smoke test)")
     parser.add_argument("--max-steps", type=int, default=4)
     parser.add_argument("--min-interval", type=float, default=5.0, help="seconds between model calls (free-tier rate limits)")
@@ -471,6 +502,7 @@ def main() -> None:
                              "rechecked_<model> report (set GEMINI_MODEL to the model that produced them; no key is needed)")
     args = parser.parse_args()
 
+    usage = UsageLog()
     if args.recheck_saved:
         model_name = os.environ.get("GEMINI_MODEL", "").strip().removeprefix("models/")
         if not model_name:
@@ -478,9 +510,10 @@ def main() -> None:
         base, llm = None, NoModel()
     else:
         base = GeminiLLM.from_env()
+        base.on_call = usage.add
         model_name = base.model
         llm = ProgressLLM(ThrottledLLM(base, args.min_interval))
-    cases = load_cases(args.cases)[: args.limit]
+    cases = [c for path in args.cases for c in load_cases(path)][: args.limit]
     out_dir = Path(args.out_dir)
     slug = re.sub(r"[^A-Za-z0-9._-]+", "-", model_name)
     key = hashlib.sha256(json.dumps([code_fingerprint(), model_name, args.max_steps, DEFAULT_MIN_OVERLAP, [(c["id"], c["letter"]) for c in cases]]).encode()).hexdigest()
@@ -504,7 +537,7 @@ def main() -> None:
 
     async def go() -> dict[str, Any]:
         try:
-            return await compare(llm, model_name, tuple(args.systems), cases, args.max_steps, progress=progress)
+            return await compare(llm, model_name, tuple(args.systems), cases, args.max_steps, progress=progress, usage=None if args.recheck_saved else usage)
         finally:
             if base is not None:
                 await base.aclose()

@@ -1,18 +1,18 @@
 """The appeal cases must agree with the policy and with the fact extractor before any score means anything."""
 
-from insurithm.config import DEFAULT_POLICY_PDF
+from insurithm.config import DEFAULT_POLICY_PDF, GOLD_DIR
 from insurithm.evals.compare import load_cases, normalize
 from insurithm.facts import extract_facts
 from insurithm.ingest import ingest_pdf
 
-CASES = load_cases()
+CASES = load_cases() + load_cases(GOLD_DIR / "gold_cases_more.json")
 CHUNKS = ingest_pdf(DEFAULT_POLICY_PDF)
 
 
 def test_size_and_mix():
     appeal = [c for c in CASES if c["expected_outcome"] == "appeal"]
     other = [c for c in CASES if c["expected_outcome"] == "insufficient_evidence"]
-    assert len(appeal) >= 10 and len(other) >= 5 and len(appeal) + len(other) == len(CASES)
+    assert len(appeal) >= 35 and len(other) >= 15 and len(appeal) + len(other) == len(CASES)
 
 
 def test_ids_are_unique_and_letters_are_long_enough():

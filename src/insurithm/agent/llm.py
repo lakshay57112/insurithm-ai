@@ -20,6 +20,8 @@ from typing import Any, Awaitable, Callable, Protocol, Sequence
 
 import httpx
 
+from .usage import CallUsage, from_reply, log_call
+
 DEFAULT_BASE_URL = "https://generativelanguage.googleapis.com/v1beta"
 RETRY_STATUSES = frozenset({429, 500, 502, 503, 504})
 MAX_QUOTA_WAIT = 90.0  # seconds; if Google asks for a longer pause than this, stop instead of waiting
@@ -82,6 +84,7 @@ class GeminiLLM:
         temperature: float | None = 0.0,
         client: httpx.AsyncClient | None = None,
         sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
+        on_call: Callable[[CallUsage], None] = log_call,
     ):
         if not api_key:
             raise LLMConfigError("GEMINI_API_KEY is not set")
@@ -95,6 +98,7 @@ class GeminiLLM:
         self._max_output_tokens = max_output_tokens
         self._temperature = temperature
         self._sleep = sleep
+        self.on_call = on_call  # told the time and tokens of every call that got an answer
         self._owns_client = client is None
         self._client = client or httpx.AsyncClient(timeout=timeout)
 
@@ -140,6 +144,7 @@ class GeminiLLM:
         last_status: int | None = None
 
         for attempt in range(self._max_retries + 1):
+            started = time.monotonic()
             try:
                 response = await self._client.post(self._url, headers=headers, json=body)
             except httpx.TransportError as exc:
@@ -147,7 +152,9 @@ class GeminiLLM:
                 last_problem = f"network error: {type(exc).__name__}"
             else:
                 if response.status_code == 200:
-                    return self._extract(response.json())
+                    data = response.json()
+                    self.on_call(from_reply(stage, time.monotonic() - started, attempt + 1, data))
+                    return self._extract(data)
                 if response.status_code not in RETRY_STATUSES:
                     raise LLMError(f"Gemini API error {response.status_code}: {self._api_message(response)}")
                 last_status = response.status_code
